@@ -24,7 +24,8 @@ import {
   FaCreditCard,
   FaTicketAlt,
   FaUserShield,
-  FaExclamationTriangle
+  FaExclamationTriangle,
+  FaTruck
 } from "react-icons/fa";
 import { MdElectricBolt } from "react-icons/md";
 
@@ -70,6 +71,7 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
   const allMenuItems = useMemo(() => ([
     { name: "Dashboard", icon: FaHome, path: "/dashboard" },
     { name: "Chargers & Sessions", icon: FaChargingStation, path: "/charger-session" },
+    { name: "Charger on Wheels", icon: FaTruck, path: "/charger-on-wheels" },
     { name: "Revenue Management", icon: FaWallet, path: "/revenue/overview" },
     { name: "Customers & Vehicles", icon: FaUsers, path: "/customers" },
     // { name: "Load Balancing", icon: FaBalanceScale, path: "/load-balancing" },

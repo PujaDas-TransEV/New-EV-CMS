@@ -53,6 +53,12 @@ import ReportAnalytics from './components/ReportandAnalytics/Report';
 import Vehicles from './components/CustomerandVehicles/Vehicles';
 import ChargerOperations from './components/ChargerSessions/ChargerOperation';
 import CustomerAlerts from './components/CustomerandVehicles/CustomerAlerts';
+import ChargerOnWheels from './components/ChargerOnWheels/ChargerOnWheelsDrivers';
+import CowRevenueManagement from './components/ChargerOnWheels/CowRevenueManagement';
+import CowPairableChargers from './components/ChargerOnWheels/CowPairableChargers';
+import CowUnits from './components/ChargerOnWheels/CowUnits';
+import CowTelemetry from './components/ChargerOnWheels/CowTelemetry';
+import CowDutyPolicyPage from './components/ChargerOnWheels/CowDutyPolicyPage';
 import './index.css';
 
 function App() {
@@ -75,6 +81,11 @@ function App() {
 
           {/* Charger Management */}
           <Route path="/charger-session" element={<ProtectedRoute><ChargerSessions /></ProtectedRoute>} />
+          <Route path="/charger-on-wheels" element={<ProtectedRoute><ChargerOnWheels /></ProtectedRoute>} />
+          <Route path="/charger-on-wheels/units" element={<ProtectedRoute><CowUnits /></ProtectedRoute>} />
+          <Route path="/charger-on-wheels/telemetry" element={<ProtectedRoute><CowTelemetry /></ProtectedRoute>} />
+          <Route path="/charger-on-wheels/pairable-chargers" element={<ProtectedRoute><CowPairableChargers /></ProtectedRoute>} />
+          <Route path="/charger-on-wheels/duty-policy" element={<ProtectedRoute><CowDutyPolicyPage /></ProtectedRoute>} />
           <Route path="/add-charger" element={<ProtectedRoute><AddChargerForm /></ProtectedRoute>} />
           <Route path="/charger-details/:chargerId" element={<ProtectedRoute><ChargerDetails /></ProtectedRoute>} />
           <Route path="/sessions" element={<ProtectedRoute><ChargerSession /></ProtectedRoute>} />
@@ -88,6 +99,9 @@ function App() {
           {/* Revenue Management */}
         
           <Route path="/revenue/overview" element={<ProtectedRoute><RevenueOverview /></ProtectedRoute>} />
+          <Route path="/revenue/charger-on-wheels" element={<ProtectedRoute><CowRevenueManagement /></ProtectedRoute>} />
+          <Route path="/revenue/charger-on-wheels/zones" element={<ProtectedRoute><CowRevenueManagement /></ProtectedRoute>} />
+          <Route path="/revenue/charger-on-wheels/fleet" element={<ProtectedRoute><CowRevenueManagement /></ProtectedRoute>} />
           <Route path="/revenue/customer-tariffs" element={<ProtectedRoute><CustomerTariff /></ProtectedRoute>} />
           <Route path="/revenue/add-customer-tariff" element={<ProtectedRoute><AddCustomerTariff /></ProtectedRoute>} />
           <Route path="/revenue/tax" element={<ProtectedRoute><Tax /></ProtectedRoute>} />

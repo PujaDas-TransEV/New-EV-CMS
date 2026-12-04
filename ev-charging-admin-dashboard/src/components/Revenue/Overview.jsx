@@ -11,7 +11,7 @@ import {
   Compass, AlertTriangle, CreditCard, Banknote, Landmark, File, Users, Server,
   Activity, BarChart, PieChart, TrendingUp, TrendingDown, DollarSign, Percent,
   Award, Star, UserCheck, UserX, Clock as ClockIcon, Calendar as CalendarIcon,
-  Filter, Download, Printer, Share2, Copy, Link, Wallet, Receipt, Coins, Ticket,
+  Filter, Download, Printer, Share2, Copy, Link, Wallet, Receipt, Coins, Ticket, Truck,
   GripVertical, ChevronRight as ChevronRightIcon, Minus, Plus as PlusIcon, FileDown,
   ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon2, FileSpreadsheet
 } from 'lucide-react';
@@ -198,6 +198,7 @@ const RevenueManagement = () => {
     { id: 'charger-tariffs', label: 'Charger Tariffs', icon: Zap, path: '/revenue/charger-tariffs' },
     { id: 'aggregation-fee', label: 'Hub Tariffs', icon: Layers, path: '/revenue/hub-tariffs' },
     { id: 'tax', label: 'Tax', icon: Percent, path: '/revenue/tax' },
+    { id: 'charger-on-wheels', label: 'Charger on Wheels', icon: Truck, path: '/revenue/charger-on-wheels' },
     { id: 'settings', label: 'Settings', icon: Settings, path: '/revenue/settings' }
   ];
 
