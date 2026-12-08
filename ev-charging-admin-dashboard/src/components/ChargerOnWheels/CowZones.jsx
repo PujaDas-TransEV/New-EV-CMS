@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Eye } from 'lucide-react';
 import { useAuth } from '../Authentication/AuthContext';
 import {
+  CPO_API,
   COW_API,
   CowError,
   CowModal,
@@ -32,13 +34,21 @@ export default function CowZones({ revenue = false }) {
   const [nextCursor, setNextCursor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingStatus, setSavingStatus] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyZone);
+  const [statusChange, setStatusChange] = useState(null);
+  const [statusReason, setStatusReason] = useState('');
+  const [statusError, setStatusError] = useState('');
   const [versions, setVersions] = useState(null);
   const [details, setDetails] = useState(null);
   const [lookup, setLookup] = useState({ latitude: '', longitude: '' });
   const [lookupResult, setLookupResult] = useState(null);
+  const [gstProfiles, setGstProfiles] = useState([]);
+  const [gstLoading, setGstLoading] = useState(false);
+  const [gstError, setGstError] = useState('');
+  const [gstDetails, setGstDetails] = useState(null);
 
   const loadZones = useCallback(async () => {
     setLoading(true);
@@ -64,6 +74,47 @@ export default function CowZones({ revenue = false }) {
     return () => window.clearTimeout(timer);
   }, [loadZones]);
 
+  const loadGstProfiles = async () => {
+    setGstLoading(true);
+    setGstError('');
+    setGstProfiles([]);
+    try {
+      const profiles = [];
+      const seenCursors = new Set();
+      let cursor = null;
+      do {
+        const params = new URLSearchParams({ limit: '100' });
+        if (cursor) {
+          params.set('before', cursor.before);
+          params.set('before_id', cursor.beforeId);
+        }
+        const response = await authenticatedRequest(`${CPO_API}/gsts?${params}`, { method: 'GET' });
+        const body = await responseJson(response, 'Could not load GST profiles.');
+        if (!Array.isArray(body?.gsts)) throw new Error('The GST profile response has an invalid format.');
+        profiles.push(...body.gsts);
+
+        if (!body.has_more) {
+          cursor = null;
+          continue;
+        }
+        if (!body.next_before || !body.next_before_id) {
+          throw new Error('The GST profile response is missing its next-page cursor.');
+        }
+        const nextCursor = { before: body.next_before, beforeId: body.next_before_id };
+        const cursorKey = `${nextCursor.before}|${nextCursor.beforeId}`;
+        if (seenCursors.has(cursorKey)) throw new Error('The GST profile response returned a repeated page cursor.');
+        seenCursors.add(cursorKey);
+        cursor = nextCursor;
+      } while (cursor);
+
+      setGstProfiles(profiles);
+    } catch (requestError) {
+      setGstError(requestError.message || 'Could not load GST profiles.');
+    } finally {
+      setGstLoading(false);
+    }
+  };
+
   const openForm = (zone = null) => {
     setEditing(zone || {});
     setForm(zone ? {
@@ -75,6 +126,7 @@ export default function CowZones({ revenue = false }) {
       gst_id: zone.gst?.id ?? zone.gst_id ?? '',
     } : emptyZone);
     setError('');
+    void loadGstProfiles();
   };
 
   const saveZone = async (event) => {
@@ -87,8 +139,25 @@ export default function CowZones({ revenue = false }) {
       state: form.state.trim(),
       gst_id: form.gst_id.trim(),
     };
-    if (!payload.name || !payload.state || !payload.gst_id || !Number.isFinite(payload.center_latitude) || !Number.isFinite(payload.center_longitude) || !Number.isFinite(payload.radius_km)) {
+    if (!payload.name || !payload.state || !Number.isFinite(payload.center_latitude) || !Number.isFinite(payload.center_longitude) || !Number.isFinite(payload.radius_km)) {
       setError('Complete all zone fields with valid coordinates and radius.');
+      return;
+    }
+    if (payload.center_latitude < -90 || payload.center_latitude > 90 || payload.center_longitude < -180 || payload.center_longitude > 180) {
+      setError('Latitude must be between -90 and 90, and longitude between -180 and 180.');
+      return;
+    }
+    if (payload.radius_km < 0.1 || payload.radius_km > 200) {
+      setError('Zone radius must be between 0.1 and 200 km.');
+      return;
+    }
+    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(payload.gst_id)) {
+      setError('Enter the GST profile ID as a valid UUID.');
+      return;
+    }
+    const selectedProfile = gstProfiles.find((profile) => profile.id === payload.gst_id);
+    if (!selectedProfile?.is_active || selectedProfile.state !== payload.state) {
+      setError('Choose an active GST profile that matches the selected state.');
       return;
     }
     if (editing?.id) payload.expected_version = Number(editing.version);
@@ -111,21 +180,44 @@ export default function CowZones({ revenue = false }) {
     }
   };
 
-  const changeStatus = async (zone) => {
-    setError('');
+  const openStatusChange = (zone) => {
+    setStatusChange({
+      zone,
+      nextStatus: zone.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+    });
+    setStatusReason('');
+    setStatusError('');
+  };
+
+  const changeStatus = async (event) => {
+    event.preventDefault();
+    if (!statusChange) return;
+    const reason = statusReason.trim();
+    const reasonBytes = new TextEncoder().encode(reason).length;
+    if (reasonBytes < 3 || reasonBytes > 1000) {
+      setStatusError('Enter a reason between 3 and 1000 UTF-8 bytes.');
+      return;
+    }
+
+    setSavingStatus(true);
+    setStatusError('');
     try {
-      const response = await authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(zone.id)}/status`, {
+      const response = await authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(statusChange.zone.id)}/status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          expected_version: Number(zone.version),
-          status: zone.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+          expected_version: Number(statusChange.zone.version),
+          status: statusChange.nextStatus,
+          reason,
         }),
       });
       await responseJson(response, 'Could not update zone status.');
+      setStatusChange(null);
       await loadZones();
     } catch (requestError) {
-      setError(requestError.message || 'Could not update zone status.');
+      setStatusError(requestError.message || 'Could not update zone status.');
+    } finally {
+      setSavingStatus(false);
     }
   };
 
@@ -175,6 +267,15 @@ export default function CowZones({ revenue = false }) {
       setError(requestError.message || 'Could not check zone coverage.');
     }
   };
+
+  const gstStates = Array.from(new Set([
+    ...gstProfiles.filter((profile) => profile.is_active).map((profile) => profile.state),
+    ...(editing?.state ? [editing.state] : []),
+  ].filter(Boolean))).sort((left, right) => left.localeCompare(right));
+  const matchingGstProfiles = gstProfiles.filter(
+    (profile) => profile.is_active && profile.state === form.state,
+  );
+  const selectedGstProfile = gstProfiles.find((profile) => profile.id === form.gst_id);
 
   return (
     <CowPageFrame
@@ -233,7 +334,7 @@ export default function CowZones({ revenue = false }) {
                       <button type="button" onClick={() => loadDetails(zone)} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">Details</button>
                       <button type="button" onClick={() => openForm(zone)} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">Edit</button>
                       <button type="button" onClick={() => loadVersions(zone)} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">History</button>
-                      <button type="button" onClick={() => changeStatus(zone)} className="rounded-lg px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50">{zone.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</button>
+                      <button type="button" onClick={() => openStatusChange(zone)} className="rounded-lg px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50">{zone.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</button>
                     </div></td>
                   </tr>
                 ))}
@@ -252,19 +353,143 @@ export default function CowZones({ revenue = false }) {
           <form onSubmit={saveZone} className="grid gap-4 sm:grid-cols-2">
             {[
               ['name', 'Zone name', 'text'],
-              ['state', 'State', 'text'],
               ['center_latitude', 'Center latitude', 'number'],
               ['center_longitude', 'Center longitude', 'number'],
               ['radius_km', 'Radius (km)', 'number'],
-              ['gst_id', 'GST profile ID', 'text'],
             ].map(([key, label, type]) => (
-              <label key={key} className={`text-xs font-semibold text-slate-600 ${key === 'name' || key === 'gst_id' ? 'sm:col-span-2' : ''}`}>
-                {label}<input required type={type} step={type === 'number' ? 'any' : undefined} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className={`${inputClass} mt-1`} />
+              <label key={key} className={`text-xs font-semibold text-slate-600 ${key === 'name' ? 'sm:col-span-2' : ''}`}>
+                {label}<input
+                  required
+                  type={type}
+                  step={type === 'number' ? 'any' : undefined}
+                  min={key === 'center_latitude' ? -90 : key === 'center_longitude' ? -180 : key === 'radius_km' ? 0.1 : undefined}
+                  max={key === 'center_latitude' ? 90 : key === 'center_longitude' ? 180 : key === 'radius_km' ? 200 : undefined}
+                  value={form[key]}
+                  onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                  className={`${inputClass} mt-1`}
+                />
               </label>
             ))}
-            <p className="text-xs leading-5 text-slate-500 sm:col-span-2">The GST profile ID is the UUID of an active CPO tax profile. Zone edits are version-checked.</p>
+            <label className="text-xs font-semibold text-slate-600">
+              State
+              <select
+                required
+                value={form.state}
+                onChange={(event) => setForm({ ...form, state: event.target.value, gst_id: '' })}
+                className={`${inputClass} mt-1`}
+              >
+                <option value="">Select a state</option>
+                {gstStates.map((stateName) => <option key={stateName} value={stateName}>{stateName}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-600 sm:col-span-2">
+              GST profile
+              <div className="mt-1 flex gap-2">
+                <select
+                  required
+                  value={form.gst_id}
+                  disabled={gstLoading || !form.state || matchingGstProfiles.length === 0}
+                  onChange={(event) => setForm({ ...form, gst_id: event.target.value })}
+                  className={inputClass}
+                >
+                  <option value="">
+                    {gstLoading ? 'Loading GST profiles…' : !form.state ? 'Select a state first' : matchingGstProfiles.length ? 'Select a GST profile' : 'No active profiles for this state'}
+                  </option>
+                  {matchingGstProfiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.name} · CGST {profile.cgst_rate ?? '—'}% · SGST {profile.sgst_rate ?? '—'}% · IGST {profile.igst_rate ?? '—'}%
+                    </option>
+                  ))}
+                  {selectedGstProfile && !matchingGstProfiles.some((profile) => profile.id === selectedGstProfile.id) && (
+                    <option value={selectedGstProfile.id} disabled>
+                      {selectedGstProfile.name} · unavailable for new assignments
+                    </option>
+                  )}
+                </select>
+                <button
+                  type="button"
+                  disabled={!selectedGstProfile}
+                  onClick={() => setGstDetails(selectedGstProfile)}
+                  aria-label="View selected GST profile details"
+                  title="View GST profile details"
+                  className={`${secondaryButtonClass} shrink-0 px-3`}
+                >
+                  <Eye size={16} />
+                </button>
+              </div>
+              {gstError && (
+                <span className="mt-2 flex items-center justify-between gap-3 text-xs font-normal text-red-600">
+                  <span>{gstError}</span>
+                  <button type="button" className="font-semibold underline" onClick={() => void loadGstProfiles()}>Retry</button>
+                </span>
+              )}
+              {selectedGstProfile && (
+                <span className="mt-2 block text-xs font-normal text-slate-500">
+                  {selectedGstProfile.name}: CGST {selectedGstProfile.cgst_rate ?? '—'}% · SGST {selectedGstProfile.sgst_rate ?? '—'}% · IGST {selectedGstProfile.igst_rate ?? '—'}%
+                </span>
+              )}
+            </label>
+            {gstLoading && <p className="text-xs text-slate-500 sm:col-span-2">Loading CPO GST profiles…</p>}
+            <p className="text-xs leading-5 text-slate-500 sm:col-span-2">Choose a state first. Only active GST profiles for that state can be assigned to this zone. Zone edits are version-checked.</p>
             <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" className={secondaryButtonClass} onClick={() => setEditing(null)}>Cancel</button><button type="submit" className={primaryButtonClass} disabled={saving}>{saving ? 'Saving…' : editing?.id ? 'Save changes' : 'Create zone'}</button></div>
           </form>
+        </CowModal>
+      )}
+      {statusChange && (
+        <CowModal
+          title={`${statusChange.nextStatus === 'INACTIVE' ? 'Deactivate' : 'Activate'} service zone`}
+          onClose={() => { if (!savingStatus) setStatusChange(null); }}
+        >
+          <form onSubmit={changeStatus} className="space-y-5">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+              <p className="font-semibold text-amber-950">{statusChange.zone.name}</p>
+              <p className="mt-1 text-sm text-amber-900">
+                Changing this zone to {statusChange.nextStatus.toLowerCase()} requires a reason.
+              </p>
+            </div>
+            <label className="block text-sm font-semibold text-slate-700">
+              Reason <span className="text-red-600">*</span>
+              <textarea
+                required
+                minLength={3}
+                maxLength={1000}
+                rows={4}
+                value={statusReason}
+                onChange={(event) => setStatusReason(event.target.value)}
+                className={`${inputClass} mt-2 min-h-28 resize-y`}
+                placeholder="Explain why this zone's status is changing"
+              />
+              <span className="mt-1 block text-xs font-normal text-slate-500">Required: 3–1000 UTF-8 bytes.</span>
+            </label>
+            <CowError>{statusError}</CowError>
+            <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
+              <button type="button" className={secondaryButtonClass} disabled={savingStatus} onClick={() => setStatusChange(null)}>Cancel</button>
+              <button
+                type="submit"
+                disabled={savingStatus}
+                className={statusChange.nextStatus === 'INACTIVE'
+                  ? 'inline-flex items-center justify-center rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60'
+                  : primaryButtonClass}
+              >
+                {savingStatus ? 'Saving…' : `Confirm ${statusChange.nextStatus === 'INACTIVE' ? 'deactivation' : 'activation'}`}
+              </button>
+            </div>
+          </form>
+        </CowModal>
+      )}
+      {gstDetails && (
+        <CowModal title={`${gstDetails.name} — GST profile`} onClose={() => setGstDetails(null)}>
+          <dl className="grid gap-4 text-sm sm:grid-cols-2">
+            <div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase text-slate-500">Profile ID</dt><dd className="mt-1 break-all text-slate-800">{gstDetails.id}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-slate-500">Name</dt><dd className="mt-1 text-slate-800">{gstDetails.name}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-slate-500">State</dt><dd className="mt-1 text-slate-800">{gstDetails.state}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-slate-500">CGST</dt><dd className="mt-1 text-slate-800">{gstDetails.cgst_rate ?? '—'}%</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-slate-500">SGST</dt><dd className="mt-1 text-slate-800">{gstDetails.sgst_rate ?? '—'}%</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-slate-500">IGST</dt><dd className="mt-1 text-slate-800">{gstDetails.igst_rate ?? '—'}%</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-slate-500">Status</dt><dd className="mt-1 text-slate-800">{gstDetails.is_active ? 'Active' : 'Inactive'}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-slate-500">Created</dt><dd className="mt-1 text-slate-800">{formatCowDate(gstDetails.created_at)}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-slate-500">Updated</dt><dd className="mt-1 text-slate-800">{formatCowDate(gstDetails.updated_at)}</dd></div>
+          </dl>
         </CowModal>
       )}
 

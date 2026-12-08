@@ -25,7 +25,9 @@ import {
   FaTicketAlt,
   FaUserShield,
   FaExclamationTriangle,
-  FaTruck
+  FaTruck,
+  FaChevronDown,
+  FaChevronRight,
 } from "react-icons/fa";
 import { MdElectricBolt } from "react-icons/md";
 
@@ -47,6 +49,9 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const location = useLocation();
   const navigate = useNavigate();
+  const [cowExpanded, setCowExpanded] = useState(
+    location.pathname.startsWith('/charger-on-wheels') || location.state?.fromCow === true,
+  );
   const {
     authenticatedRequest,
     logout,
@@ -71,7 +76,23 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
   const allMenuItems = useMemo(() => ([
     { name: "Dashboard", icon: FaHome, path: "/dashboard" },
     { name: "Chargers & Sessions", icon: FaChargingStation, path: "/charger-session" },
-    { name: "Charger on Wheels", icon: FaTruck, path: "/charger-on-wheels" },
+    {
+      name: "Charger on Wheels",
+      icon: FaTruck,
+      path: "/charger-on-wheels",
+      children: [
+        { name: "Service zones", path: "/charger-on-wheels/zones" },
+        { name: "Add charger", path: "/add-charger" },
+        { name: "Service vehicles", path: "/charger-on-wheels/vehicles" },
+        { name: "Pairable chargers", path: "/charger-on-wheels/pairable-chargers" },
+        { name: "CoW pricing", path: "/charger-on-wheels/pricing" },
+        { name: "CoW units", path: "/charger-on-wheels/units" },
+        { name: "Drivers", path: "/charger-on-wheels" },
+        { name: "Driver applications", path: "/charger-on-wheels/driver-applications" },
+        { name: "Telemetry", path: "/charger-on-wheels/telemetry" },
+        { name: "Duty policy", path: "/charger-on-wheels/duty-policy" },
+      ],
+    },
     { name: "Revenue Management", icon: FaWallet, path: "/revenue/overview" },
     { name: "Customers & Vehicles", icon: FaUsers, path: "/customers" },
     // { name: "Load Balancing", icon: FaBalanceScale, path: "/load-balancing" },
@@ -91,6 +112,12 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
       return true;
     })
   ), [allMenuItems, userRole]);
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/charger-on-wheels') || location.state?.fromCow === true) {
+      setCowExpanded(true);
+    }
+  }, [location.pathname, location.state]);
 
   /* ------------------------------------------------------------------
      Fetch org data — cached across mounts
@@ -262,7 +289,80 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
           <div className="space-y-1">
             {menuItems.map((item) => {
               const Icon = item.icon;
-              const isActive = location.pathname.startsWith(item.path);
+              const isCowSection = Boolean(item.children);
+              const isActive = isCowSection
+                ? location.pathname.startsWith(item.path) || (
+                  location.pathname === '/add-charger' && location.state?.fromCow === true
+                )
+                : location.pathname.startsWith(item.path);
+
+              if (isCowSection) {
+                return (
+                  <div key={item.name}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isExpanded) {
+                          setIsExpanded(true);
+                          setCowExpanded(true);
+                        } else {
+                          setCowExpanded((open) => !open);
+                        }
+                      }}
+                      aria-expanded={isExpanded && cowExpanded}
+                      className={`
+                        group relative flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left
+                        transition-all duration-200 ease-in-out
+                        ${isActive
+                          ? "bg-white/20 text-white border border-white/20 shadow-lg shadow-green-900/30"
+                          : "text-white/90 hover:bg-white/10 hover:text-white"
+                        }
+                        ${!isExpanded && "justify-center px-2"}
+                        hover:translate-x-1
+                      `}
+                    >
+                      {isActive && (
+                        <span className="absolute left-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-r-full bg-yellow-400 shadow-lg shadow-yellow-400/50" />
+                      )}
+                      <span className="relative flex-shrink-0 transition-transform duration-200 group-hover:scale-110">
+                        <Icon size={20} />
+                      </span>
+                      {isExpanded && <span className="flex-1 whitespace-nowrap text-sm font-medium">{item.name}</span>}
+                      {isExpanded ? (
+                        cowExpanded ? <FaChevronDown size={12} /> : <FaChevronRight size={12} />
+                      ) : (
+                        <span className="pointer-events-none absolute left-20 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg border border-green-600/50 bg-green-800 px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-xl transition-all duration-200 delay-100 group-hover:opacity-100">
+                          {item.name}
+                        </span>
+                      )}
+                    </button>
+                    {isExpanded && cowExpanded && (
+                      <div className="ml-5 mt-1 space-y-1 border-l border-white/20 pl-3">
+                        {item.children.map((child) => {
+                          const childActive = location.pathname === child.path && (
+                            child.path !== '/add-charger' || location.state?.fromCow === true
+                          );
+                          return (
+                            <Link
+                              key={child.path}
+                              to={child.path}
+                              state={child.path === '/add-charger' ? { fromCow: true } : undefined}
+                              onClick={() => setCowExpanded(true)}
+                              className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs transition ${
+                                childActive
+                                  ? "bg-white/15 font-semibold text-white"
+                                  : "text-white/75 hover:bg-white/10 hover:text-white"
+                              }`}
+                            >
+                              <span className="min-w-0 truncate">{child.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
 
               return (
                 <Link

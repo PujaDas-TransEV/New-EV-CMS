@@ -217,6 +217,7 @@ const AddChargerForm = () => {
     charger_host_name: "",
     charger_host_phone_no: "",
     charger_type: "",
+    usage_scope: "",
     segment: "",
     sub_segment: "",
     total_capacity: "",
@@ -348,6 +349,16 @@ const AddChargerForm = () => {
     setMessageType("");
 
     try {
+      const selectedUsageScope = usageScopeOptions.find(
+        (option) => option.value === formData.usage_scope,
+      )?.value;
+      if (!selectedUsageScope) {
+        setMessage("Please select a valid usage scope.");
+        setMessageType("error");
+        setIsLoading(false);
+        return;
+      }
+
       // Validate connectors
       for (const connector of formData.connectors) {
         if (!connector.connector_type) {
@@ -374,6 +385,7 @@ const AddChargerForm = () => {
         charger_host_name: formData.charger_host_name || "",
         charger_host_phone_no: formData.charger_host_phone_no || "",
         charger_type: formData.charger_type,
+        usage_scope: selectedUsageScope,
         segment: formData.segment || "",
         sub_segment: formData.sub_segment || "",
         total_capacity: parseFloat(formData.total_capacity) || 0,
@@ -454,6 +466,7 @@ const AddChargerForm = () => {
             charger_host_name: "",
             charger_host_phone_no: "",
             charger_type: "",
+            usage_scope: "",
             segment: "",
             sub_segment: "",
             total_capacity: "",
@@ -821,6 +834,7 @@ const AddChargerForm = () => {
                     charger_host_name: "",
                     charger_host_phone_no: "",
                     charger_type: "",
+                    usage_scope: "",
                     segment: "",
                     sub_segment: "",
                     total_capacity: "",
@@ -889,6 +903,12 @@ const AddChargerForm = () => {
   const chargerTypeOptions = [
     { value: "DC", label: "DC Charger" },
     { value: "AC", label: "AC Charger" }
+  ];
+
+  const usageScopeOptions = [
+    { value: "COW_ONLY", label: "CoW Only" },
+    { value: "HUB_ONLY", label: "Hub Only" },
+    { value: "ANY", label: "Any" }
   ];
 
   const parkingOptions = [
@@ -1104,7 +1124,16 @@ const AddChargerForm = () => {
                     required
                     icon={Cpu}
                   />
-                  <SelectField 
+                  <SelectField
+                    label="Usage Scope"
+                    name="usage_scope"
+                    value={formData.usage_scope}
+                    onChange={handleChange}
+                    options={usageScopeOptions}
+                    required
+                    icon={Layers}
+                  />
+                  <SelectField
                     label="Segment" 
                     name="segment"
                     value={formData.segment}

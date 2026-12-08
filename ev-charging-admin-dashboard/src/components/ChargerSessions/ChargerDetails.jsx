@@ -192,6 +192,7 @@ const ChargerDetails = () => {
     charger_host_name: '',
     charger_host_phone_no: '',
     charger_type: '',
+    deployment_mode: '',
     segment: '',
     sub_segment: '',
     protocol: '',
@@ -222,6 +223,12 @@ const ChargerDetails = () => {
   const chargerTypeOptions = [
     { value: "DC", label: "DC Charger" },
     { value: "AC", label: "AC Charger" }
+  ];
+
+  const deploymentModeOptions = [
+    { value: "COW_ONLY", label: "CoW Only" },
+    { value: "HUB_ONLY", label: "Hub Only" },
+    { value: "ANY", label: "Any" }
   ];
 
   const segmentOptions = [
@@ -378,6 +385,7 @@ const ChargerDetails = () => {
           charger_host_name: chargerData.charger_host_name || '',
           charger_host_phone_no: chargerData.charger_host_phone_no || '',
           charger_type: chargerData.charger_type || '',
+          deployment_mode: chargerData.deployment_mode || 'ANY',
           segment: chargerData.segment || '',
           sub_segment: chargerData.sub_segment || '',
           protocol: chargerData.protocol || '',
@@ -625,6 +633,7 @@ const ChargerDetails = () => {
         charger_host_name: editFormData.charger_host_name,
         charger_host_phone_no: editFormData.charger_host_phone_no,
         charger_type: editFormData.charger_type,
+        deployment_mode: editFormData.deployment_mode,
         segment: editFormData.segment,
         sub_segment: editFormData.sub_segment,
         protocol: editFormData.protocol,
@@ -689,6 +698,7 @@ const ChargerDetails = () => {
           charger_host_name: updatedCharger.charger_host_name || '',
           charger_host_phone_no: updatedCharger.charger_host_phone_no || '',
           charger_type: updatedCharger.charger_type || '',
+          deployment_mode: updatedCharger.deployment_mode || editFormData.deployment_mode,
           segment: updatedCharger.segment || '',
           sub_segment: updatedCharger.sub_segment || '',
           protocol: updatedCharger.protocol || '',
@@ -1777,6 +1787,19 @@ const ChargerDetails = () => {
                         >
                           <option value="">Select Type</option>
                           {chargerTypeOptions.map(opt => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Deployment Type</label>
+                        <select
+                          name="deployment_mode"
+                          value={editFormData.deployment_mode}
+                          onChange={handleFormChange}
+                          className="w-full px-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                        >
+                          {deploymentModeOptions.map(opt => (
                             <option key={opt.value} value={opt.value}>{opt.label}</option>
                           ))}
                         </select>

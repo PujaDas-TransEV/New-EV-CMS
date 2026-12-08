@@ -39,6 +39,16 @@ Instead, it will copy all the configuration files and the transitive dependencie
 
 You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
 
+## CoW duty policies
+
+The current CoW backend supports the single CPO-wide `GET/PUT /api/v1/cpo/cow/duty-policy` endpoint. The dashboard uses that endpoint by default.
+
+Enable the multi-policy screens by setting `REACT_APP_COW_MULTI_DUTY_POLICIES=true` only after the backend implements the `duty-policies` collection, policy update, and policy-driver assignment endpoints. Restart the development server or rebuild/redeploy after changing this variable.
+
+## CoW driver applications
+
+The Charger on Wheels **Applications** tab reviews driver submissions, application history, and encrypted document files using the CPO driver-application APIs. Review decisions use optimistic application versions; request-changes, rejection, and document rejection require a 3–1000 UTF-8-byte reason.
+
 ## Learn More
 
 You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).

@@ -1,31 +1,104 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import {
-  BatteryCharging,
-  CarFront,
+  ClipboardCheck,
+  CircleHelp,
   MapPinned,
   Truck,
-  UsersRound,
   Settings2,
-  Activity,
+  UsersRound,
 } from 'lucide-react';
 import Sidebar from '../Sidebar/Sidebar';
 
-export const COW_API =
-  `${process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew.transev.site'}/api/v1/cpo/cow`;
-
-export const cowTabs = [
-  { key: 'drivers', label: 'Drivers', path: '/charger-on-wheels', icon: UsersRound },
-  { key: 'units', label: 'CoW units', path: '/charger-on-wheels/units', icon: BatteryCharging },
-  { key: 'telemetry', label: 'Telemetry', path: '/charger-on-wheels/telemetry', icon: Activity },
-  { key: 'chargers', label: 'Pairable chargers', path: '/charger-on-wheels/pairable-chargers', icon: CarFront },
-  { key: 'policy', label: 'Duty policy', path: '/charger-on-wheels/duty-policy', icon: Settings2 },
-];
+export const CPO_API =
+  `${process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew.transev.site'}/api/v1/cpo`;
+export const COW_API = `${CPO_API}/cow`;
+export const COW_MULTI_DUTY_POLICIES_ENABLED =
+  process.env.REACT_APP_COW_MULTI_DUTY_POLICIES === 'true';
 
 export const revenueCowTabs = [
   { key: 'zones', label: 'Service zones', path: '/revenue/charger-on-wheels/zones', icon: MapPinned },
+  { key: 'pricing', label: 'CoW pricing', path: '/revenue/charger-on-wheels/pricing', icon: Settings2 },
   { key: 'fleet', label: 'Service fleet', path: '/revenue/charger-on-wheels/fleet', icon: Truck },
 ];
+
+export const cowDriverTabs = [
+  { key: 'drivers', label: 'Drivers', path: '/charger-on-wheels', icon: UsersRound },
+  { key: 'applications', label: 'Driver applications', path: '/charger-on-wheels/driver-applications', icon: ClipboardCheck },
+];
+
+const cowSetupSteps = [
+  {
+    title: 'Create a service zone',
+    description: 'Set the operating area and GST profile where CoW units can work.',
+    path: '/charger-on-wheels/zones',
+    action: 'Open zones',
+  },
+  {
+    title: 'Register a CoW charger',
+    description: 'In charger registration, set Usage Scope to CoW Only (or Any).',
+    path: '/add-charger',
+    action: 'Register charger',
+  },
+  {
+    title: 'Register a service vehicle',
+    description: 'Add the van that will carry and operate the mobile charger.',
+    path: '/charger-on-wheels/vehicles',
+    action: 'Add vehicle',
+  },
+  {
+    title: 'Create a CoW unit',
+    description: 'Pair one eligible charger with one active service vehicle.',
+    path: '/charger-on-wheels/units',
+    action: 'Create unit',
+  },
+  {
+    title: 'Set zone pricing and check readiness',
+    description: 'Create each channel’s zone-default sheet first; only then add customer-group overrides. Configure roaming policy and check readiness.',
+    path: '/charger-on-wheels/pricing',
+    action: 'Configure pricing',
+  },
+  {
+    title: 'Assign the unit to a zone',
+    description: 'After pricing is ready, choose Assign zone on the CoW unit and select an active zone.',
+    path: '/charger-on-wheels/units',
+    action: 'Assign unit',
+  },
+  {
+    title: 'Assign a driver (optional)',
+    description: 'Once the unit is active, open its details and assign an active CoW driver.',
+    path: '/charger-on-wheels/units',
+    action: 'Open CoW units',
+  },
+];
+
+function CowSetupGuideContent() {
+  return (
+    <div>
+      <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
+        <p className="text-sm leading-6 text-emerald-950">
+          Recommended setup: create the zone, register an eligible charger and service vehicle, pair them as a CoW unit, configure pricing and confirm readiness, then assign the unit to the active zone. A charger is never assigned directly to a zone.
+        </p>
+      </div>
+      <ol className="mt-5 space-y-3">
+        {cowSetupSteps.map((step, index) => {
+          return (
+            <li key={step.title} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-4">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">{index + 1}</span>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-bold text-slate-900">{step.title}</h3>
+                <p className="mt-1 text-sm leading-5 text-slate-500">{step.description}</p>
+                <Link to={step.path} className="mt-2 inline-flex text-sm font-semibold text-emerald-800 hover:underline">
+                  {step.action} →
+                </Link>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
 
 export const responseJson = async (response, fallback) => {
   const body = await response.json().catch(() => ({}));
@@ -57,8 +130,9 @@ export const formatCowDate = (value) => {
       });
 };
 
-export function CowPageFrame({ title, subtitle, activeKey, revenue = false, action, children }) {
-  const tabs = revenue ? revenueCowTabs : cowTabs;
+export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs: pageTabs = [], action, children }) {
+  const tabs = revenue ? revenueCowTabs : pageTabs;
+  const [setupGuideOpen, setSetupGuideOpen] = useState(false);
   return (
     <div className="flex min-h-screen bg-slate-50">
       <Sidebar />
@@ -72,29 +146,55 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, acti
               <h1 className="mt-1 text-2xl font-bold text-slate-900">{title}</h1>
               <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
             </div>
-            {action}
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSetupGuideOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={setupGuideOpen}
+                className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                <CircleHelp size={16} />
+                <span className="hidden sm:inline">Setup guide</span>
+              </button>
+              {action}
+            </div>
           </div>
         </header>
-        <nav className="border-b border-slate-200 bg-white px-5 sm:px-8" aria-label={revenue ? 'Charger on Wheels revenue tabs' : 'Charger on Wheels tabs'}>
-          <div className="mx-auto flex max-w-[1500px] gap-1 overflow-x-auto">
-            {tabs.map(({ key, label, path, icon: Icon }) => (
-              <NavLink
-                key={key}
-                to={path}
-                end
-                className={({ isActive }) => `inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition ${
-                  isActive || activeKey === key
-                    ? 'border-emerald-600 bg-emerald-50/50 text-emerald-800'
-                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
-                }`}
-              >
-                <Icon size={16} />
-                {label}
-              </NavLink>
-            ))}
-          </div>
-        </nav>
+        {tabs.length > 0 && (
+          <nav
+            className="border-b border-slate-200 bg-white px-5 sm:px-8"
+            aria-label={revenue ? 'Charger on Wheels revenue tabs' : `${title} tabs`}
+          >
+            <div className="mx-auto flex max-w-[1500px] gap-1 overflow-x-auto">
+              {tabs.map(({ key, label, path, icon: Icon }) => (
+                <NavLink
+                  key={key}
+                  to={path}
+                  end
+                  className={({ isActive }) => `inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition ${
+                    isActive || activeKey === key
+                      ? 'border-emerald-600 bg-emerald-50/50 text-emerald-800'
+                      : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
+                  }`}
+                >
+                  <Icon size={16} />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+        )}
         <div className="mx-auto max-w-[1500px] p-5 sm:p-8">{children}</div>
+        {setupGuideOpen && (
+          <CowModal
+            title="How to set up Charger on Wheels"
+            onClose={() => setSetupGuideOpen(false)}
+            wide
+          >
+            <CowSetupGuideContent />
+          </CowModal>
+        )}
       </main>
     </div>
   );
@@ -124,13 +224,19 @@ export function CowError({ children, onDismiss }) {
 
 export function CowModal({ title, onClose, children, wide = false }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={onClose}>
-      <section role="dialog" aria-modal="true" aria-label={title} className={`max-h-[92vh] w-full overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6 ${wide ? 'max-w-3xl' : 'max-w-xl'}`} onMouseDown={(event) => event.stopPropagation()}>
-        <div className="mb-5 flex items-center justify-between gap-4">
-          <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-xl leading-none text-slate-400 hover:bg-slate-100" aria-label="Close dialog">×</button>
-        </div>
-        {children}
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6" onMouseDown={onClose}>
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-3xl border border-white/60 bg-white shadow-2xl ring-1 ring-black/5 ${wide ? 'max-w-6xl' : 'max-w-3xl'}`}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-5 py-4 sm:px-7">
+          <h2 className="text-lg font-bold text-slate-900 sm:text-xl">{title}</h2>
+          <button type="button" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-2xl leading-none text-slate-400 transition hover:bg-slate-200 hover:text-slate-700" aria-label="Close dialog">×</button>
+        </header>
+        <div className="min-h-0 overflow-y-auto p-5 sm:p-7">{children}</div>
       </section>
     </div>
   );

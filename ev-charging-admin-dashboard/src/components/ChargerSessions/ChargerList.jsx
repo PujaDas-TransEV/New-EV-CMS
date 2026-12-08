@@ -724,19 +724,22 @@ const ChargersAndSessions = () => {
   const connectorStatusCounts =
     getConnectorStatusCounts();
 
-  const totalChargers = chargers.length;
+  const visibleChargers = chargers.filter(
+    charger => charger.deployment_mode?.toUpperCase() !== 'COW_ONLY'
+  );
+  const totalChargers = visibleChargers.length;
 
-  const activeChargers = chargers.filter(
+  const activeChargers = visibleChargers.filter(
     charger =>
       charger.status === 'ACTIVE'
   ).length;
 
-  const inactiveChargers = chargers.filter(
+  const inactiveChargers = visibleChargers.filter(
     charger =>
       charger.status === 'INACTIVE'
   ).length;
 
-  const faultedChargers = chargers.filter(
+  const faultedChargers = visibleChargers.filter(
     charger =>
       charger.status === 'FAULTED'
   ).length;
@@ -745,7 +748,7 @@ const ChargersAndSessions = () => {
   // FILTER CHARGERS
   // ============================================================================
 
-  const filteredChargers = chargers.filter(
+  const filteredChargers = visibleChargers.filter(
     charger => {
       const chargerShortId =
         charger.charger_id ||
@@ -1776,6 +1779,10 @@ const ChargersAndSessions = () => {
                         </th>
 
                         <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase">
+                          Deployment Type
+                        </th>
+
+                        <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase">
                           Power
                         </th>
 
@@ -1893,6 +1900,12 @@ const ChargersAndSessions = () => {
                                 <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-medium">
                                   {charger.charger_type || 'N/A'}
                                 </span>
+                              </td>
+
+                              <td className="px-4 py-3 text-sm text-gray-600">
+                                {charger.deployment_mode
+                                  ? charger.deployment_mode.replace(/_/g, ' ')
+                                  : 'Any'}
                               </td>
 
                               <td className="px-4 py-3 text-sm font-medium text-gray-700">

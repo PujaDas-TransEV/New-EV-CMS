@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Check,
   ChevronRight,
+  ClipboardCheck,
   Clock3,
   FileClock,
   Loader2,
@@ -20,14 +21,16 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../Authentication/AuthContext';
-import { CowPageFrame } from './CowShared';
+import { COW_MULTI_DUTY_POLICIES_ENABLED, cowDriverTabs, CowPageFrame } from './CowShared';
 
 const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew.transev.site';
 const COW_API = `${API_BASE_URL}/api/v1/cpo/cow`;
 const DRIVERS_API = `${COW_API}/drivers`;
 const POLICY_API = `${COW_API}/duty-policy`;
+const POLICIES_API = `${COW_API}/duty-policies`;
 const DUTY_HISTORY_LIMIT = 50;
 
 const getList = (body, keys) => {
@@ -42,6 +45,45 @@ const getList = (body, keys) => {
 
 const getDriverId = (driver) =>
   driver?.driver?.id ?? driver?.driver_id ?? driver?.id ?? driver?.user_id ?? '';
+
+const normalizeLegacyDutyPolicy = (body) => {
+  const payload = body?.data ?? body;
+  const policy = payload?.policy ?? payload?.duty_policy ?? body?.policy ?? body?.duty_policy ?? payload;
+  if (!policy || typeof policy !== 'object' || Array.isArray(policy)) {
+    throw new Error('The CPO duty-policy response has an unexpected format.');
+  }
+  return {
+    ...policy,
+    id: 'legacy-cpo-duty-policy',
+    name: 'CPO-wide duty policy',
+    is_cpo_wide: true,
+  };
+};
+
+const getDriverDutyPolicy = (driver, policies) => {
+  const driverId = String(getDriverId(driver));
+  const embeddedPolicy = driver?.duty_policy ?? driver?.policy;
+  const policyId = driver?.duty_policy_id ?? driver?.policy_id ??
+    (typeof embeddedPolicy === 'string' ? embeddedPolicy : embeddedPolicy?.id);
+  const policy = policies.find((item) => String(item.id) === String(policyId)) ??
+    (driverId && policies.find((item) => (item.driver_ids ?? []).map(String).includes(driverId)));
+  if (policy) return policy;
+  if (policyId) {
+    return {
+      id: policyId,
+      name: driver?.duty_policy_name ?? embeddedPolicy?.name ?? 'Assigned policy',
+      max_continuous_duty_minutes: driver?.max_continuous_duty_minutes,
+    };
+  }
+  if (embeddedPolicy && typeof embeddedPolicy === 'object') return embeddedPolicy;
+  if (driver?.duty_policy_name) {
+    return {
+      name: driver.duty_policy_name,
+      max_continuous_duty_minutes: driver.max_continuous_duty_minutes,
+    };
+  }
+  return policies.find((item) => item.is_cpo_wide) ?? null;
+};
 
 const getDriverName = (driver) =>
   driver?.driver?.full_name ??
@@ -134,7 +176,19 @@ function EmptyState({ icon: Icon, title, description }) {
   );
 }
 
-function DriverDetails({ driver, details, duties, loading, onAction, onClose, actionLoading }) {
+function DriverDetails({
+  driver,
+  details,
+  duties,
+  loading,
+  dutyPolicy,
+  policiesLoading,
+  policyError,
+  onAction,
+  onUnitHistory,
+  onClose,
+  actionLoading,
+}) {
   const profile = details || driver;
   const activeDuty = duties.find(isActiveDuty);
   const suspended = isSuspended(profile);
@@ -188,7 +242,7 @@ function DriverDetails({ driver, details, duties, loading, onAction, onClose, ac
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-slate-200 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Current duty</p>
                 <p className={`mt-2 text-sm font-semibold ${activeDuty ? 'text-emerald-700' : 'text-slate-600'}`}>
@@ -198,6 +252,18 @@ function DriverDetails({ driver, details, duties, loading, onAction, onClose, ac
               <div className="rounded-xl border border-slate-200 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Duty records</p>
                 <p className="mt-2 text-sm font-semibold text-slate-800">{duties.length}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Duty policy</p>
+                <p className="mt-2 truncate text-sm font-semibold text-slate-800" title={dutyPolicy?.name}>
+                  {policiesLoading ? 'Loading…' : dutyPolicy?.name ?? (policyError ? 'Unavailable' : 'Unassigned')}
+                </p>
+                {dutyPolicy?.max_continuous_duty_minutes && (
+                  <p className="mt-1 text-xs text-slate-500">{dutyPolicy.max_continuous_duty_minutes} minutes max</p>
+                )}
+                <Link to="/charger-on-wheels/duty-policy" className="mt-2 inline-flex text-xs font-semibold text-emerald-700 hover:text-emerald-900">
+                  Manage policies
+                </Link>
               </div>
             </div>
 
@@ -224,6 +290,13 @@ function DriverDetails({ driver, details, duties, loading, onAction, onClose, ac
               >
                 {suspended ? <ShieldCheck size={16} /> : <AlertCircle size={16} />}
                 {suspended ? 'Reinstate driver' : 'Suspend driver'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onUnitHistory(profile)}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Truck size={16} /> Unit history
               </button>
             </div>
 
@@ -772,6 +845,9 @@ export default function ChargerOnWheels() {
   const { authenticatedRequest } = useAuth();
   const activeTab = 'drivers';
   const [drivers, setDrivers] = useState([]);
+  const [dutyPolicies, setDutyPolicies] = useState([]);
+  const [policiesLoading, setPoliciesLoading] = useState(true);
+  const [policyError, setPolicyError] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -782,6 +858,7 @@ export default function ChargerOnWheels() {
   const [selectedDriver, setSelectedDriver] = useState(null);
   const [driverDetails, setDriverDetails] = useState(null);
   const [duties, setDuties] = useState([]);
+  const [unitHistory, setUnitHistory] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
@@ -813,6 +890,69 @@ export default function ChargerOnWheels() {
       setRefreshing(false);
     }
   }, [authenticatedRequest, cursor, query, statusFilter]);
+
+  const fetchDutyPolicies = useCallback(async () => {
+    setPoliciesLoading(true);
+    setPolicyError('');
+    try {
+      const loadLegacyPolicy = async () => {
+        const response = await authenticatedRequest(`${COW_API}/duty-policy`, { method: 'GET' });
+        if (!response.ok) {
+          throw new Error(await responseError(response, 'Could not load the CPO duty policy.'));
+        }
+        setDutyPolicies([normalizeLegacyDutyPolicy(await response.json())]);
+      };
+
+      if (!COW_MULTI_DUTY_POLICIES_ENABLED) {
+        await loadLegacyPolicy();
+        return;
+      }
+
+      const policies = [];
+      const seenCursors = new Set();
+      let cursor = null;
+      let pageCount = 0;
+
+      do {
+        const params = new URLSearchParams({ limit: '100' });
+        if (cursor) params.set('cursor', cursor);
+        const response = await authenticatedRequest(`${POLICIES_API}?${params.toString()}`, { method: 'GET' });
+        if (response.status === 404 && !cursor) {
+          await loadLegacyPolicy();
+          return;
+        }
+        if (!response.ok) throw new Error(await responseError(response, 'Could not load duty policies.'));
+        const body = await response.json();
+        const payload = body?.data ?? body;
+        const items = Array.isArray(payload?.items)
+          ? payload.items
+          : Array.isArray(payload?.policies)
+            ? payload.policies
+            : Array.isArray(payload)
+              ? payload
+              : null;
+        if (!items) throw new Error('The duty policy response has an unexpected format.');
+        policies.push(...items);
+
+        cursor = payload?.next_cursor ?? null;
+        if (cursor && seenCursors.has(cursor)) {
+          throw new Error('The duty policy API returned a repeated pagination cursor.');
+        }
+        if (cursor) seenCursors.add(cursor);
+        pageCount += 1;
+        if (cursor && pageCount >= 100) {
+          throw new Error('Duty policy pagination exceeded the supported page limit.');
+        }
+      } while (cursor);
+
+      setDutyPolicies(policies);
+    } catch (requestError) {
+      setDutyPolicies([]);
+      setPolicyError(requestError.message || 'Could not load duty policies.');
+    } finally {
+      setPoliciesLoading(false);
+    }
+  }, [authenticatedRequest]);
 
   const fetchDriverDetails = useCallback(async (driver) => {
     const driverId = getDriverId(driver);
@@ -846,10 +986,43 @@ export default function ChargerOnWheels() {
     }
   }, [authenticatedRequest]);
 
+  const fetchDriverUnitHistory = async (driver, cursor = '') => {
+    const id = getDriverId(driver);
+    if (!id) {
+      setActionMessage('This driver record does not include a driver ID.');
+      return;
+    }
+    try {
+      const params = new URLSearchParams({ limit: '25' });
+      if (cursor) params.set('cursor', cursor);
+      const response = await authenticatedRequest(
+        `${DRIVERS_API}/${encodeURIComponent(id)}/units/history?${params}`,
+        { method: 'GET' },
+      );
+      if (!response.ok) throw new Error(await responseError(response, 'Could not load driver unit history.'));
+      const body = await response.json();
+      const items = getList(body, ['items', 'assignments', 'history']);
+      setUnitHistory((current) => ({
+        driver,
+        items: cursor && current?.driver && getDriverId(current.driver) === id
+          ? [...current.items, ...items]
+          : items,
+        nextCursor: body?.next_cursor ?? body?.data?.next_cursor ?? null,
+      }));
+      setActionMessage('');
+    } catch (requestError) {
+      setActionMessage(requestError.message || 'Could not load driver unit history.');
+    }
+  };
+
   useEffect(() => {
     const timer = window.setTimeout(() => fetchDrivers(), 300);
     return () => window.clearTimeout(timer);
   }, [fetchDrivers]);
+
+  useEffect(() => {
+    fetchDutyPolicies();
+  }, [fetchDutyPolicies]);
 
   const filteredDrivers = useMemo(() => drivers.filter((driver) => {
     const matchesStatus = statusFilter === 'all' ||
@@ -907,10 +1080,16 @@ export default function ChargerOnWheels() {
       title="Charger on Wheels"
       subtitle="Manage CoW drivers, review duty activity, and configure driver operations."
       activeKey="drivers"
+      tabs={cowDriverTabs}
       action={
-        <button type="button" onClick={() => fetchDrivers(true)} disabled={refreshing} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50">
-          <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /><span className="hidden sm:inline">Refresh</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link to="/charger-on-wheels/duty-policy" className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">
+            <Settings2 size={16} /> <span className="hidden sm:inline">Duty policies</span>
+          </Link>
+          <button type="button" onClick={() => { fetchDrivers(true); fetchDutyPolicies(); }} disabled={refreshing || policiesLoading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50">
+            <RefreshCw size={16} className={refreshing || policiesLoading ? 'animate-spin' : ''} /><span className="hidden sm:inline">Refresh</span>
+          </button>
+        </div>
       }
     >
       <div className="mb-6">
@@ -940,6 +1119,13 @@ export default function ChargerOnWheels() {
               </div>
 
               {error && <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={17} className="mt-0.5 shrink-0" />{error}<button onClick={() => setError('')} className="ml-auto" aria-label="Dismiss"><X size={16} /></button></div>}
+              {policyError && (
+                <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <AlertCircle size={17} className="shrink-0" />
+                  <span className="flex-1">Duty policy assignments could not be loaded: {policyError}</span>
+                  <Link to="/charger-on-wheels/duty-policy" className="font-semibold underline underline-offset-2">Open duty policies</Link>
+                </div>
+              )}
 
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -957,6 +1143,9 @@ export default function ChargerOnWheels() {
                       <option value="active">Active / available</option>
                       <option value="suspended">Suspended</option>
                     </select>
+                    <Link to="/charger-on-wheels/duty-policy" className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 sm:hidden">
+                      <Settings2 size={16} /> Policies
+                    </Link>
                   </div>
                 </div>
 
@@ -967,12 +1156,13 @@ export default function ChargerOnWheels() {
                 ) : (
                   <>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[760px] text-left">
+                      <table className="w-full min-w-[920px] text-left">
                         <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                           <tr>
                             <th className="px-5 py-3.5">Driver</th>
                             <th className="px-5 py-3.5">Contact</th>
                             <th className="px-5 py-3.5">Status</th>
+                            <th className="px-5 py-3.5">Duty policy</th>
                             <th className="px-5 py-3.5">Vehicle</th>
                             <th className="px-5 py-3.5 text-right">Details</th>
                           </tr>
@@ -980,6 +1170,7 @@ export default function ChargerOnWheels() {
                         <tbody className="divide-y divide-slate-100">
                           {filteredDrivers.map((driver, index) => {
                             const driverId = getDriverId(driver);
+                            const dutyPolicy = getDriverDutyPolicy(driver, dutyPolicies);
                             return (
                               <tr key={driverId || index} className="transition hover:bg-emerald-50/40">
                                 <td className="px-5 py-4">
@@ -993,6 +1184,12 @@ export default function ChargerOnWheels() {
                                   <p className="mt-1 text-xs text-slate-500">{driver?.phone_number ?? driver?.phone ?? driver?.mobile_number ?? 'No phone'}</p>
                                 </td>
                                 <td className="px-5 py-4"><StatusBadge status={getDriverStatus(driver)} /></td>
+                                <td className="px-5 py-4">
+                                  <p className="max-w-[180px] truncate text-sm font-medium text-slate-700" title={dutyPolicy?.name}>
+                                    {policiesLoading ? 'Loading…' : dutyPolicy?.name ?? (policyError ? 'Unavailable' : 'Unassigned')}
+                                  </p>
+                                  {dutyPolicy?.max_continuous_duty_minutes && <p className="mt-1 text-xs text-slate-500">{dutyPolicy.max_continuous_duty_minutes} min limit</p>}
+                                </td>
                                 <td className="px-5 py-4 text-sm text-slate-600">{driver?.vehicle_number ?? driver?.vehicle?.registration_number ?? driver?.vehicle_id ?? '—'}</td>
                                 <td className="px-5 py-4 text-right">
                                   <button type="button" onClick={() => fetchDriverDetails(driver)} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">
@@ -1023,14 +1220,46 @@ export default function ChargerOnWheels() {
           details={driverDetails}
           duties={duties}
           loading={detailsLoading}
+          dutyPolicy={getDriverDutyPolicy(driverDetails || selectedDriver, dutyPolicies)}
+          policiesLoading={policiesLoading}
+          policyError={policyError}
           onClose={() => {
             setSelectedDriver(null);
             setDriverDetails(null);
+            setUnitHistory(null);
             setActionMessage('');
           }}
           onAction={(type, driver) => setConfirmAction({ type, driver })}
+          onUnitHistory={fetchDriverUnitHistory}
           actionLoading={actionLoading}
         />
+      )}
+
+      {unitHistory && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={() => setUnitHistory(null)}>
+          <section role="dialog" aria-modal="true" aria-label="Driver unit assignment history" className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Unit assignment history</h2>
+                <p className="mt-1 text-sm text-slate-500">{getDriverName(unitHistory.driver)}</p>
+              </div>
+              <button type="button" onClick={() => setUnitHistory(null)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="Close unit history"><X size={18} /></button>
+            </div>
+            <div className="space-y-3">
+              {unitHistory.items.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No unit assignment history found.</p> : unitHistory.items.map((item, index) => (
+                <article key={item.id ?? `${item.unit_id}-${item.assigned_at}-${index}`} className="rounded-xl border border-slate-200 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-sm text-slate-900">{item.unit_code ?? item.unit?.code ?? item.unit_id ?? 'CoW unit'}</strong>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.ended_at ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700'}`}>{item.ended_at ? 'Ended' : 'Current'}</span>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-500">Assigned {formatDate(item.assigned_at)}{item.ended_at ? ` · Ended ${formatDate(item.ended_at)}` : ''}</p>
+                  {(item.note || item.end_note) && <p className="mt-1 text-xs text-slate-600">{item.end_note ?? item.note}</p>}
+                </article>
+              ))}
+            </div>
+            {unitHistory.nextCursor && <div className="mt-4 flex justify-end"><button type="button" onClick={() => fetchDriverUnitHistory(unitHistory.driver, unitHistory.nextCursor)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Load older assignments</button></div>}
+          </section>
+        </div>
       )}
 
       {selectedDriver && actionMessage && (

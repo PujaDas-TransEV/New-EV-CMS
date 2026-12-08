@@ -110,6 +110,7 @@ export default function CowVehicles({ revenue = false }) {
 
   const updateStatus = async (vehicle) => {
     const newStatus = vehicle.status === 'ACTIVE' ? 'MAINTENANCE' : 'ACTIVE';
+    setSaving(true);
     setError('');
     try {
       const response = await authenticatedRequest(`${COW_API}/vehicles/${encodeURIComponent(vehicle.id)}/status`, {
@@ -121,11 +122,14 @@ export default function CowVehicles({ revenue = false }) {
       await loadVehicles();
     } catch (requestError) {
       setError(requestError.message || 'Could not update vehicle status.');
+    } finally {
+      setSaving(false);
     }
   };
 
   const retireVehicle = async (vehicle) => {
     if (!window.confirm(`Permanently retire ${vehicle.registration_number}? This action cannot be undone.`)) return;
+    setSaving(true);
     setError('');
     try {
       const response = await authenticatedRequest(`${COW_API}/vehicles/${encodeURIComponent(vehicle.id)}/retire`, {
@@ -137,6 +141,8 @@ export default function CowVehicles({ revenue = false }) {
       await loadVehicles();
     } catch (requestError) {
       setError(requestError.message || 'Could not retire vehicle.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -152,11 +158,11 @@ export default function CowVehicles({ revenue = false }) {
 
   return (
     <CowPageFrame
-      title="Charger on Wheels"
-      subtitle="Register service vans and keep fleet readiness, compliance, and maintenance in view."
+      title="CoW service vehicles"
+      subtitle="Register and manage the vans used to build Charger on Wheels units."
       activeKey="fleet"
       revenue={revenue}
-      action={<button type="button" className={primaryButtonClass} onClick={() => openForm()}><span className="text-lg leading-none">+</span> Register vehicle</button>}
+      action={<button type="button" className={primaryButtonClass} onClick={() => openForm()}><span className="text-lg leading-none">+</span> Register CoW vehicle</button>}
     >
       <CowError onDismiss={() => setError('')}>{error}</CowError>
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
@@ -168,14 +174,14 @@ export default function CowVehicles({ revenue = false }) {
       </div>
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-end sm:justify-between">
-          <div><h2 className="font-bold text-slate-900">Service fleet</h2><p className="mt-1 text-sm text-slate-500">Insurance, fitness, service status, and unit assignment at a glance.</p></div>
+          <div><h2 className="font-bold text-slate-900">Registered CoW vehicles</h2><p className="mt-1 text-sm text-slate-500">Manage vehicle records, compliance dates, maintenance status, and linked units.</p></div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input value={query} onChange={(event) => { setQuery(event.target.value); setCursor(''); }} className={inputClass} placeholder="Search registration..." />
             <select value={status} onChange={(event) => { setStatus(event.target.value); setCursor(''); }} className={inputClass}><option value="all">All statuses</option><option value="ACTIVE">Active</option><option value="MAINTENANCE">Maintenance</option><option value="RETIRED">Retired</option></select>
           </div>
         </div>
         {loading ? <div className="p-12 text-center text-sm text-slate-500">Loading service fleet…</div> : vehicles.length === 0 ? (
-          <div className="p-12 text-center"><h3 className="font-semibold text-slate-800">No service vehicles found</h3><p className="mt-1 text-sm text-slate-500">Register a van to start creating CoW units.</p></div>
+          <div className="p-12 text-center"><h3 className="font-semibold text-slate-800">No CoW vehicles registered</h3><p className="mt-1 text-sm text-slate-500">Register a service van, then pair it with an eligible CoW charger to create a unit.</p><button type="button" className={`${primaryButtonClass} mt-4`} onClick={() => openForm()}>Register first CoW vehicle</button></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
@@ -192,8 +198,8 @@ export default function CowVehicles({ revenue = false }) {
                       <button type="button" onClick={() => loadDetails(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">Details</button>
                       {vehicle.status !== 'RETIRED' && <>
                         <button type="button" onClick={() => openForm(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">Edit</button>
-                        <button type="button" onClick={() => updateStatus(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50">{vehicle.status === 'ACTIVE' ? 'Maintenance' : 'Activate'}</button>
-                        <button type="button" onClick={() => retireVehicle(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Retire</button>
+                        <button type="button" disabled={saving} onClick={() => updateStatus(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">{vehicle.status === 'ACTIVE' ? 'Maintenance' : 'Activate'}</button>
+                        <button type="button" disabled={saving} onClick={() => retireVehicle(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Retire</button>
                       </>}
                     </div></td>
                   </tr>
