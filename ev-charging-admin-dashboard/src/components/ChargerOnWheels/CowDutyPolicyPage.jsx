@@ -13,6 +13,7 @@ import { useAuth } from '../Authentication/AuthContext';
 import {
   COW_API,
   COW_MULTI_DUTY_POLICIES_ENABLED,
+  cowDriverTabs,
   CowError,
   CowPageFrame,
   inputClass,
@@ -458,6 +459,7 @@ export default function CowDutyPolicyPage() {
       title="Duty policies"
       subtitle={policyMode === 'legacy' ? 'Manage the current CPO-wide continuous-duty limit.' : 'Create shift limits and assign drivers to the policy that applies to them.'}
       activeKey="policy"
+      tabs={cowDriverTabs}
       action={(
         policyMode !== 'legacy' && (
           <button type="button" onClick={() => { setError(''); setEditingPolicy({}); }} className={primaryButtonClass}>

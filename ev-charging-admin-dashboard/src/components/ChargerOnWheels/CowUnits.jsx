@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   COW_API,
+  cowUnitTabs,
   CowError,
   CowModal,
   CowPageFrame,
@@ -390,6 +391,7 @@ export default function CowUnits() {
       title="CoW units"
       subtitle="First pair a CoW charger with a service vehicle to create a unit. Then assign that unit to an active zone."
       activeKey="units"
+      tabs={cowUnitTabs}
       action={<button type="button" className={primaryButtonClass} onClick={() => openForm()}><span className="text-lg leading-none">+</span> Create unit</button>}
     >
       <CowError onDismiss={() => setError('')}>{error}</CowError>

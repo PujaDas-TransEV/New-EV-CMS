@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
+  Activity,
+  BatteryCharging,
   ClipboardCheck,
   CircleHelp,
   MapPinned,
   Truck,
   Settings2,
   UsersRound,
+  Zap,
 } from 'lucide-react';
 import Sidebar from '../Sidebar/Sidebar';
 
@@ -22,9 +25,25 @@ export const revenueCowTabs = [
   { key: 'fleet', label: 'Service fleet', path: '/revenue/charger-on-wheels/fleet', icon: Truck },
 ];
 
+export const cowConfigurationTabs = [
+  { key: 'zones', label: 'Service zones', path: '/charger-on-wheels/zones', icon: MapPinned },
+  { key: 'pricing', label: 'CoW pricing', path: '/charger-on-wheels/pricing', icon: Settings2 },
+];
+
+export const cowFleetTabs = [
+  { key: 'fleet', label: 'Service vehicles', path: '/charger-on-wheels/vehicles', icon: Truck },
+  { key: 'chargers', label: 'Pairable chargers', path: '/charger-on-wheels/pairable-chargers', icon: Zap },
+];
+
+export const cowUnitTabs = [
+  { key: 'units', label: 'CoW units', path: '/charger-on-wheels/units', icon: BatteryCharging },
+  { key: 'telemetry', label: 'Telemetry', path: '/charger-on-wheels/telemetry', icon: Activity },
+];
+
 export const cowDriverTabs = [
   { key: 'drivers', label: 'Drivers', path: '/charger-on-wheels', icon: UsersRound },
   { key: 'applications', label: 'Driver applications', path: '/charger-on-wheels/driver-applications', icon: ClipboardCheck },
+  { key: 'policy', label: 'Duty policies', path: '/charger-on-wheels/duty-policy', icon: Settings2 },
 ];
 
 const cowSetupSteps = [

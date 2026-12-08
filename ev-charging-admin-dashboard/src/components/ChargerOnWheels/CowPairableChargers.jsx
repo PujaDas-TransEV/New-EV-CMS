@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   COW_API,
+  cowFleetTabs,
   CowError,
   CowModal,
   CowPageFrame,
@@ -204,6 +205,7 @@ export default function CowPairableChargers() {
       title="Pairable chargers"
       subtitle="Choose an eligible charger, pair it with an active service vehicle, and create a CoW unit."
       activeKey="chargers"
+      tabs={cowFleetTabs}
       action={(
         <div className="flex items-center gap-2">
           <Link to="/add-charger" state={{ fromCow: true }} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">

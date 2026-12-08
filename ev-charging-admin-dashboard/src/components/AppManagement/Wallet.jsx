@@ -171,13 +171,15 @@ const WalletSettings = () => {
   // Wallet Settings State
   const [walletSettings, setWalletSettings] = useState({
     wallet_min_balance: 0,
-    wallet_buffer_min_balance: 0
+    wallet_buffer_min_balance: 0,
+    stuck_session_timeout_minutes: ''
   });
   
   // Form State for Editing
   const [editFormData, setEditFormData] = useState({
     wallet_min_balance: 0,
-    wallet_buffer_min_balance: 0
+    wallet_buffer_min_balance: 0,
+    stuck_session_timeout_minutes: ''
   });
 
   useEffect(() => {
@@ -222,15 +224,18 @@ const WalletSettings = () => {
         
         const minBalance = settings.wallet_min_balance !== undefined ? settings.wallet_min_balance : 0;
         const bufferBalance = settings.wallet_buffer_min_balance !== undefined ? settings.wallet_buffer_min_balance : 0;
+        const stuckSessionTimeout = settings.stuck_session_timeout_minutes ?? '';
         
         setWalletSettings({
           wallet_min_balance: minBalance,
-          wallet_buffer_min_balance: bufferBalance
+          wallet_buffer_min_balance: bufferBalance,
+          stuck_session_timeout_minutes: stuckSessionTimeout
         });
         
         setEditFormData({
           wallet_min_balance: minBalance,
-          wallet_buffer_min_balance: bufferBalance
+          wallet_buffer_min_balance: bufferBalance,
+          stuck_session_timeout_minutes: stuckSessionTimeout
         });
       } else {
         const text = await response.text();
@@ -255,7 +260,8 @@ const WalletSettings = () => {
       // Reset form to current values when entering edit mode
       setEditFormData({
         wallet_min_balance: walletSettings.wallet_min_balance,
-        wallet_buffer_min_balance: walletSettings.wallet_buffer_min_balance
+        wallet_buffer_min_balance: walletSettings.wallet_buffer_min_balance,
+        stuck_session_timeout_minutes: walletSettings.stuck_session_timeout_minutes
       });
     }
   };
@@ -264,7 +270,9 @@ const WalletSettings = () => {
     const { name, value } = e.target;
     setEditFormData(prev => ({
       ...prev,
-      [name]: parseInt(value) || 0
+      [name]: name === 'stuck_session_timeout_minutes'
+        ? (value === '' ? '' : parseInt(value, 10))
+        : (parseInt(value, 10) || 0)
     }));
     if (error) setError('');
     if (success) setSuccess('');
@@ -279,12 +287,20 @@ const WalletSettings = () => {
     // Add wallet_min_balance as string
     formData.append('wallet_min_balance', String(editFormData.wallet_min_balance));
     formData.append('wallet_buffer_min_balance', String(editFormData.wallet_buffer_min_balance));
+    if (editFormData.stuck_session_timeout_minutes !== '') {
+      formData.append('stuck_session_timeout_minutes', String(editFormData.stuck_session_timeout_minutes));
+    }
     
     return formData;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const timeout = editFormData.stuck_session_timeout_minutes;
+    if (timeout !== '' && (!Number.isInteger(Number(timeout)) || Number(timeout) < 1)) {
+      setError('Stuck-session timeout must be a whole number greater than 0.');
+      return;
+    }
     setIsSubmitting(true);
     setError('');
     setSuccess('');
@@ -328,7 +344,10 @@ const WalletSettings = () => {
         // Update local state
         setWalletSettings({
           wallet_min_balance: editFormData.wallet_min_balance,
-          wallet_buffer_min_balance: editFormData.wallet_buffer_min_balance
+          wallet_buffer_min_balance: editFormData.wallet_buffer_min_balance,
+          stuck_session_timeout_minutes: timeout === ''
+            ? walletSettings.stuck_session_timeout_minutes
+            : Number(timeout)
         });
         
         setIsEditing(false);
@@ -692,6 +711,25 @@ const WalletSettings = () => {
                             Buffer amount for pending transactions (whole currency amount)
                           </p>
                         </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                            Stuck-session timeout
+                          </label>
+                          <input
+                            type="number"
+                            name="stuck_session_timeout_minutes"
+                            value={editFormData.stuck_session_timeout_minutes}
+                            onChange={handleEditChange}
+                            placeholder="Use backend default"
+                            step="1"
+                            min="1"
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-gray-50 hover:bg-white"
+                          />
+                          <p className="mt-1 text-xs text-gray-400">
+                            Optional timeout in minutes for sessions that remain stuck. Leave blank to keep the current setting.
+                          </p>
+                        </div>
                       </div>
 
                       {/* Info Box */}
@@ -749,7 +787,7 @@ const WalletSettings = () => {
                     // View Mode
                     <div className="space-y-6">
                       {/* Current Settings Display */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-200">
                           <div className="flex items-center gap-3 mb-2">
                             <PiggyBank size={20} className="text-blue-600" />
@@ -774,6 +812,20 @@ const WalletSettings = () => {
                             Buffer for pending transactions
                           </p>
                         </div>
+                        <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl p-6 border border-amber-200">
+                          <div className="flex items-center gap-3 mb-2">
+                            <Clock size={20} className="text-amber-600" />
+                            <p className="text-sm font-medium text-gray-700">Stuck-session timeout</p>
+                          </div>
+                          <p className="text-2xl font-bold text-amber-600">
+                            {walletSettings.stuck_session_timeout_minutes
+                              ? `${walletSettings.stuck_session_timeout_minutes} minutes`
+                              : 'Backend default'}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1">
+                            Optional limit for sessions that remain stuck
+                          </p>
+                        </div>
                       </div>
 
                       {/* Information */}
@@ -788,6 +840,9 @@ const WalletSettings = () => {
                             <ul className="text-sm text-gray-500 mt-2 list-disc list-inside space-y-1">
                               <li><strong>Minimum Balance:</strong> {formatCurrency(walletSettings.wallet_min_balance)}</li>
                               <li><strong>Buffer Balance:</strong> {formatCurrency(walletSettings.wallet_buffer_min_balance)}</li>
+                              <li><strong>Stuck-session timeout:</strong> {walletSettings.stuck_session_timeout_minutes
+                                ? `${walletSettings.stuck_session_timeout_minutes} minutes`
+                                : 'Backend default'}</li>
                             </ul>
                             <p className="text-xs text-gray-400 mt-2">
                               Click "Edit Settings" to update these values

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   COW_API,
+  cowFleetTabs,
   CowError,
   CowModal,
   CowPageFrame,
@@ -23,6 +24,8 @@ const blankVehicle = {
   fitness_valid_until: '',
 };
 
+const getUtf8ByteLength = (value) => new TextEncoder().encode(value).length;
+
 export default function CowVehicles({ revenue = false }) {
   const { authenticatedRequest } = useAuth();
   const [vehicles, setVehicles] = useState([]);
@@ -36,6 +39,9 @@ export default function CowVehicles({ revenue = false }) {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(blankVehicle);
   const [details, setDetails] = useState(null);
+  const [statusChange, setStatusChange] = useState(null);
+  const [statusReason, setStatusReason] = useState('');
+  const [statusError, setStatusError] = useState('');
 
   const loadVehicles = useCallback(async () => {
     setLoading(true);
@@ -108,20 +114,41 @@ export default function CowVehicles({ revenue = false }) {
     }
   };
 
-  const updateStatus = async (vehicle) => {
-    const newStatus = vehicle.status === 'ACTIVE' ? 'MAINTENANCE' : 'ACTIVE';
+  const openStatusChange = (vehicle) => {
+    setStatusChange({
+      vehicle,
+      nextStatus: vehicle.status === 'ACTIVE' ? 'MAINTENANCE' : 'ACTIVE',
+    });
+    setStatusReason('');
+    setStatusError('');
+  };
+
+  const updateStatus = async (event) => {
+    event.preventDefault();
+    const reason = statusReason.trim();
+    const reasonBytes = getUtf8ByteLength(reason);
+    if (reasonBytes < 3 || reasonBytes > 1000) {
+      setStatusError('Enter a reason between 3 and 1,000 bytes.');
+      return;
+    }
+
     setSaving(true);
-    setError('');
+    setStatusError('');
     try {
-      const response = await authenticatedRequest(`${COW_API}/vehicles/${encodeURIComponent(vehicle.id)}/status`, {
+      const response = await authenticatedRequest(`${COW_API}/vehicles/${encodeURIComponent(statusChange.vehicle.id)}/status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expected_version: Number(vehicle.version), status: newStatus }),
+        body: JSON.stringify({
+          expected_version: Number(statusChange.vehicle.version),
+          status: statusChange.nextStatus,
+          reason,
+        }),
       });
       await responseJson(response, 'Could not update vehicle status.');
+      setStatusChange(null);
       await loadVehicles();
     } catch (requestError) {
-      setError(requestError.message || 'Could not update vehicle status.');
+      setStatusError(requestError.message || 'Could not update vehicle status.');
     } finally {
       setSaving(false);
     }
@@ -161,6 +188,7 @@ export default function CowVehicles({ revenue = false }) {
       title="CoW service vehicles"
       subtitle="Register and manage the vans used to build Charger on Wheels units."
       activeKey="fleet"
+      tabs={cowFleetTabs}
       revenue={revenue}
       action={<button type="button" className={primaryButtonClass} onClick={() => openForm()}><span className="text-lg leading-none">+</span> Register CoW vehicle</button>}
     >
@@ -198,7 +226,7 @@ export default function CowVehicles({ revenue = false }) {
                       <button type="button" onClick={() => loadDetails(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">Details</button>
                       {vehicle.status !== 'RETIRED' && <>
                         <button type="button" onClick={() => openForm(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">Edit</button>
-                        <button type="button" disabled={saving} onClick={() => updateStatus(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">{vehicle.status === 'ACTIVE' ? 'Maintenance' : 'Activate'}</button>
+                        <button type="button" disabled={saving} onClick={() => openStatusChange(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">{vehicle.status === 'ACTIVE' ? 'Maintenance' : 'Activate'}</button>
                         <button type="button" disabled={saving} onClick={() => retireVehicle(vehicle)} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Retire</button>
                       </>}
                     </div></td>
@@ -221,6 +249,38 @@ export default function CowVehicles({ revenue = false }) {
             ['fitness_valid_until', 'Fitness valid until', 'date'],
           ].map(([key, label, type]) => <label key={key} className={`text-xs font-semibold text-slate-600 ${key === 'registration_number' ? 'sm:col-span-2' : ''}`}>{label}<input required={type === 'text'} type={type} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className={`${inputClass} mt-1`} /></label>)}
           <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" className={secondaryButtonClass} onClick={() => setEditing(null)}>Cancel</button><button type="submit" className={primaryButtonClass} disabled={saving}>{saving ? 'Saving…' : editing?.id ? 'Save changes' : 'Register vehicle'}</button></div>
+        </form>
+      </CowModal>}
+
+      {statusChange && <CowModal
+        title={`${statusChange.nextStatus === 'MAINTENANCE' ? 'Set maintenance' : 'Activate'} — ${statusChange.vehicle.registration_number}`}
+        onClose={() => !saving && setStatusChange(null)}
+      >
+        <form onSubmit={updateStatus} className="space-y-4">
+          <CowError>{statusError}</CowError>
+          <label className="block text-xs font-semibold text-slate-600">
+            Reason
+            <textarea
+              required
+              rows={4}
+              maxLength={1000}
+              value={statusReason}
+              onChange={(event) => setStatusReason(event.target.value)}
+              className={`${inputClass} mt-1`}
+              placeholder={statusChange.nextStatus === 'MAINTENANCE'
+                ? 'Describe why this vehicle is being sent for maintenance.'
+                : 'Describe why this vehicle is being activated.'}
+            />
+            <span className="mt-1 block font-normal text-slate-500">
+              Enter 3 to 1,000 bytes. {getUtf8ByteLength(statusReason.trim())}/1,000 bytes
+            </span>
+          </label>
+          <div className="flex justify-end gap-2">
+            <button type="button" className={secondaryButtonClass} disabled={saving} onClick={() => setStatusChange(null)}>Cancel</button>
+            <button type="submit" className={primaryButtonClass} disabled={saving}>
+              {saving ? 'Saving…' : statusChange.nextStatus === 'MAINTENANCE' ? 'Set maintenance' : 'Activate vehicle'}
+            </button>
+          </div>
         </form>
       </CowModal>}
 

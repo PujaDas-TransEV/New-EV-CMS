@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   COW_API,
+  cowUnitTabs,
   CowError,
   CowModal,
   CowPageFrame,
@@ -15,8 +16,7 @@ import {
 } from './CowShared';
 
 const emptyReading = {
-  battery_percent: '',
-  battery_kwh: '',
+  battery_value: '',
   latitude: '',
   longitude: '',
   accuracy_meters: '',
@@ -46,6 +46,7 @@ export default function CowTelemetry() {
   const [readings, setReadings] = useState([]);
   const [units, setUnits] = useState([]);
   const [selectedUnitId, setSelectedUnitId] = useState('');
+  const [batteryType, setBatteryType] = useState('percent');
   const [reading, setReading] = useState(emptyReading);
   const [history, setHistory] = useState(null);
   const [telemetryCursor, setTelemetryCursor] = useState(null);
@@ -87,31 +88,48 @@ export default function CowTelemetry() {
 
   const recordTelemetry = async (event) => {
     event.preventDefault();
-    const hasBatteryPercent = reading.battery_percent !== '';
-    const hasBatteryKwh = reading.battery_kwh !== '';
+    const hasBattery = reading.battery_value !== '';
     const hasLatitude = reading.latitude !== '';
     const hasLongitude = reading.longitude !== '';
-    const batteryPercent = Number(reading.battery_percent);
-    const batteryKwh = Number(reading.battery_kwh);
+    const batteryValue = Number(reading.battery_value);
     const latitude = Number(reading.latitude);
     const longitude = Number(reading.longitude);
     const hasPosition = hasLatitude && hasLongitude;
-    if (!selectedUnitId ||
-      (!hasBatteryPercent && !hasBatteryKwh && !hasPosition) ||
-      (hasBatteryPercent && (!Number.isFinite(batteryPercent) || batteryPercent < 0 || batteryPercent > 100)) ||
-      (hasBatteryKwh && (!Number.isFinite(batteryKwh) || batteryKwh < 0)) ||
-      (hasLatitude !== hasLongitude) ||
-      (hasPosition && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
-        !Number.isFinite(longitude) || longitude < -180 || longitude > 180)) ||
-      (hasPosition && reading.accuracy_meters !== '' &&
-        (!Number.isFinite(Number(reading.accuracy_meters)) || Number(reading.accuracy_meters) < 0 || Number(reading.accuracy_meters) > 100000))) {
-      setError('Select a unit and provide a battery value, a valid latitude/longitude pair, or both.');
+    if (!selectedUnitId) {
+      setError('Select a unit before recording a reading.');
+      return;
+    }
+    if (!hasBattery && !hasPosition) {
+      setError('Enter a battery reading, a complete latitude/longitude pair, or both.');
+      return;
+    }
+    if (hasBattery && (!Number.isFinite(batteryValue) || batteryValue < 0 ||
+      (batteryType === 'percent' && batteryValue > 100))) {
+      setError(batteryType === 'percent'
+        ? 'Battery level must be between 0 and 100%.'
+        : 'Battery energy must be 0 or greater.');
+      return;
+    }
+    if (hasLatitude !== hasLongitude) {
+      setError('Enter both latitude and longitude to record a location.');
+      return;
+    }
+    if (hasPosition && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+      !Number.isFinite(longitude) || longitude < -180 || longitude > 180)) {
+      setError('Enter a valid latitude (-90 to 90) and longitude (-180 to 180).');
+      return;
+    }
+    if (hasPosition && reading.accuracy_meters !== '' &&
+      (!Number.isFinite(Number(reading.accuracy_meters)) ||
+        Number(reading.accuracy_meters) < 0 || Number(reading.accuracy_meters) > 100000)) {
+      setError('GPS accuracy must be between 0 and 100,000 meters.');
       return;
     }
 
     const payload = {};
-    if (hasBatteryPercent) payload.battery_percent = batteryPercent;
-    if (hasBatteryKwh) payload.battery_kwh = batteryKwh;
+    if (hasBattery) {
+      payload[batteryType === 'percent' ? 'battery_percent' : 'battery_kwh'] = batteryValue;
+    }
     if (hasPosition) {
       payload.latitude = latitude;
       payload.longitude = longitude;
@@ -183,6 +201,7 @@ export default function CowTelemetry() {
       title="Unit position & battery"
       subtitle="Review fleet telemetry and record a unit's battery level and location before or after a charge."
       activeKey="telemetry"
+      tabs={cowUnitTabs}
     >
       <CowError onDismiss={() => setError('')}>{error}</CowError>
 
@@ -200,12 +219,31 @@ export default function CowTelemetry() {
             </select>
           </label>
           <label className="text-xs font-semibold text-slate-600">
-            Battery level (%)
-            <input type="number" min="0" max="100" step="0.1" value={reading.battery_percent} onChange={(event) => setReading({ ...reading, battery_percent: event.target.value })} className={`${inputClass} mt-1`} placeholder="Optional, e.g. 45" />
+            Battery measurement
+            <select
+              value={batteryType}
+              onChange={(event) => {
+                setBatteryType(event.target.value);
+                setReading((current) => ({ ...current, battery_value: '' }));
+              }}
+              className={`${inputClass} mt-1`}
+            >
+              <option value="percent">Battery level (%)</option>
+              <option value="kwh">Battery energy (kWh)</option>
+            </select>
           </label>
           <label className="text-xs font-semibold text-slate-600">
-            Battery energy (kWh)
-            <input type="number" min="0" step="any" value={reading.battery_kwh} onChange={(event) => setReading({ ...reading, battery_kwh: event.target.value })} className={`${inputClass} mt-1`} placeholder="Optional" />
+            {batteryType === 'percent' ? 'Battery level (%)' : 'Battery energy (kWh)'}
+            <input
+              type="number"
+              min="0"
+              max={batteryType === 'percent' ? '100' : undefined}
+              step={batteryType === 'percent' ? '0.1' : 'any'}
+              value={reading.battery_value}
+              onChange={(event) => setReading((current) => ({ ...current, battery_value: event.target.value }))}
+              className={`${inputClass} mt-1`}
+              placeholder={batteryType === 'percent' ? 'Optional, e.g. 45' : 'Optional, e.g. 24'}
+            />
           </label>
           <label className="text-xs font-semibold text-slate-600">
             Latitude
@@ -224,7 +262,7 @@ export default function CowTelemetry() {
             <input maxLength="500" value={reading.note} onChange={(event) => setReading({ ...reading, note: event.target.value })} className={`${inputClass} mt-1`} placeholder="Optional" />
           </label>
           <div className="flex flex-col justify-end gap-2 sm:col-span-2 lg:col-span-4 sm:flex-row">
-            <p className="self-center text-xs text-slate-500">Submit battery data, a location pair, or both.</p>
+            <p className="self-center text-xs text-slate-500">Choose one battery measurement; a complete location pair is optional.</p>
             <button type="submit" className={primaryButtonClass} disabled={saving || !selectedUnitId}>{saving ? 'Saving…' : 'Record reading'}</button>
           </div>
         </form>

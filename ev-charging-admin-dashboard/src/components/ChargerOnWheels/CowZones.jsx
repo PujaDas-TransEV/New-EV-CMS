@@ -4,6 +4,7 @@ import { useAuth } from '../Authentication/AuthContext';
 import {
   CPO_API,
   COW_API,
+  cowConfigurationTabs,
   CowError,
   CowModal,
   CowPageFrame,
@@ -282,6 +283,7 @@ export default function CowZones({ revenue = false }) {
       title="Charger on Wheels"
       subtitle="Define service coverage and manage your mobile charging fleet."
       activeKey="zones"
+      tabs={cowConfigurationTabs}
       revenue={revenue}
       action={<button type="button" className={primaryButtonClass} onClick={() => openForm()}><span className="text-lg leading-none">+</span> Create zone</button>}
     >

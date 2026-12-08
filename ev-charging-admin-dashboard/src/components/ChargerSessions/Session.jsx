@@ -44,6 +44,7 @@ const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew
 const API_CONFIG = {
   SESSIONS_API: `${API_BASE_URL}/api/v1/cpo/charging-sessions`,
   SESSION_DETAIL_API: (sessionId) => `${API_BASE_URL}/api/v1/cpo/charging-sessions/${sessionId}`,
+  SESSION_CLOSE_API: (sessionId) => `${API_BASE_URL}/api/v1/cpo/charging-sessions/${sessionId}/close`,
   LIVE_SESSIONS_SSE: `${API_BASE_URL}/api/v1/cpo/operations/live-sessions`,
   USER_INFO_API: `${API_BASE_URL}/api/v1/auth/me`,
   TRACE_API: (sessionId) => `${API_BASE_URL}/api/v1/cpo/charging-sessions/${sessionId}/trace`,
@@ -445,10 +446,14 @@ const SocBatteryDisplay = ({ initialSoc, finalSoc, isOngoing }) => {
 // ==========================================================================
 // SessionDetailModal
 // ==========================================================================
-const SessionDetailModal = ({ session, loading, error, onClose }) => {
+const SessionDetailModal = ({ session, loading, error, closeError, closingSession, onClose, onCloseSession }) => {
   if (!session) return null;
 
   const isOngoing = isOngoingStatus(session.status) || session.status === 'ACTIVE' || session.status === 'STOP_PENDING';
+  const isClosable = isOngoing && !session.close && !loading && !error;
+  const closeDetails = session.close && typeof session.close === 'object' && !Array.isArray(session.close)
+    ? Object.entries(session.close).filter(([, value]) => value !== null && value !== undefined && typeof value !== 'object')
+    : [];
   const durationSeconds = isOngoing
     ? (session.duration_seconds || 0)
     : (getCompletedDurationSeconds(session.start_time || session.started_at, session.end_time) ?? (session.duration_seconds || 0));
@@ -510,9 +515,22 @@ const SessionDetailModal = ({ session, loading, error, onClose }) => {
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 text-white/80 hover:text-white hover:bg-white/20 rounded-xl transition">
-            <X size={20} />
-          </button>
+          <div className="flex items-center gap-2">
+            {isClosable && (
+              <button
+                type="button"
+                onClick={onCloseSession}
+                disabled={closingSession}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {closingSession ? <Loader2 size={16} className="animate-spin" /> : <CircleX size={16} />}
+                {closingSession ? 'Closing…' : 'Close session'}
+              </button>
+            )}
+            <button onClick={onClose} className="p-2 text-white/80 hover:text-white hover:bg-white/20 rounded-xl transition">
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)] scrollbar-hide">
@@ -527,6 +545,11 @@ const SessionDetailModal = ({ session, loading, error, onClose }) => {
             </div>
           ) : (
             <>
+              {closeError && (
+                <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {closeError}
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                 <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-4 border border-blue-200">
                   <p className="text-xs text-gray-500 uppercase tracking-wider">Status</p>
@@ -741,6 +764,26 @@ const SessionDetailModal = ({ session, loading, error, onClose }) => {
                     )}
                   </div>
                 </div>
+              )}
+
+              {session.close && (
+                <section className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-600">Close details</h4>
+                  {closeDetails.length > 0 ? (
+                    <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                      {closeDetails.map(([key, value]) => (
+                        <div key={key} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                          <dt className="text-slate-500">{key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}</dt>
+                          <dd className="break-all text-right font-medium text-slate-800">
+                            {/(?:_at|_time|timestamp)$/.test(key) ? formatDate(value) : String(value)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <p className="text-sm text-slate-600">Close information is available for this session.</p>
+                  )}
+                </section>
               )}
 
               <div className="mb-6">
@@ -1175,6 +1218,8 @@ const Sessions = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [closingSession, setClosingSession] = useState(false);
+  const [closeSessionError, setCloseSessionError] = useState('');
 
   const [activeMainTab, setActiveMainTab] = useState('sessions');
   const [activeTab, setActiveTab] = useState('all');
@@ -2133,6 +2178,40 @@ const Sessions = () => {
     }
   }, [authenticatedRequest]);
 
+  const closeSession = useCallback(async () => {
+    const sessionId = selectedSession?.id || selectedSession?.session_id;
+    if (!sessionId) {
+      setCloseSessionError('Cannot close this session because its ID is unavailable.');
+      return;
+    }
+    if (!window.confirm('Close this charging session now?')) return;
+
+    setClosingSession(true);
+    setCloseSessionError('');
+    try {
+      const response = await authenticatedRequest(API_CONFIG.SESSION_CLOSE_API(encodeURIComponent(sessionId)), {
+        method: 'POST',
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body?.error?.message || body?.message || 'Could not close the charging session.');
+      }
+
+      const sessionKey = String(sessionId);
+      delete liveSessionsMapRef.current[sessionKey];
+      setLiveSessionsData((current) => ({
+        ...current,
+        sessions: current.sessions.filter((item) => String(item.id || item.session_id) !== sessionKey),
+      }));
+      setOngoingSessions((current) => current.filter((item) => String(item.id || item.session_id) !== sessionKey));
+      await Promise.all([fetchSessions(), fetchSessionDetail(sessionId)]);
+    } catch (requestError) {
+      setCloseSessionError(requestError.message || 'Could not close the charging session.');
+    } finally {
+      setClosingSession(false);
+    }
+  }, [authenticatedRequest, fetchSessionDetail, fetchSessions, selectedSession]);
+
   const fetchTrace = useCallback(async (sessionId, beforeOccurredAt = null, beforeEventId = null, isLoadMore = false) => {
     if (!sessionId) return;
     if (isLoadMore && loadingMoreTrace) return;
@@ -2986,7 +3065,10 @@ const Sessions = () => {
           session={selectedSession}
           loading={loadingDetail}
           error={error}
+          closeError={closeSessionError}
+          closingSession={closingSession}
           onClose={closeDetailModal}
+          onCloseSession={closeSession}
         />
       )}
       {showTraceModal && (

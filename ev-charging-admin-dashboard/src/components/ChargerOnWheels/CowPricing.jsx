@@ -4,6 +4,7 @@ import { useAuth } from '../Authentication/AuthContext';
 import {
   CPO_API,
   COW_API,
+  cowConfigurationTabs,
   CowError,
   CowModal,
   CowPageFrame,
@@ -675,6 +676,7 @@ export default function CowPricing({ revenue = false }) {
       title="CoW pricing"
       subtitle="Manage zone price sheets, immutable versions, readiness, and roaming policies."
       activeKey="pricing"
+      tabs={cowConfigurationTabs}
       revenue={revenue}
       action={
         <button type="button" className={secondaryButtonClass} onClick={() => { loadZones(); if (selectedZoneId) loadZonePricing(selectedZoneId); loadCpoPolicy(); }}>

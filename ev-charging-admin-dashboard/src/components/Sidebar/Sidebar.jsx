@@ -81,16 +81,10 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
       icon: FaTruck,
       path: "/charger-on-wheels",
       children: [
-        { name: "Service zones", path: "/charger-on-wheels/zones" },
-        { name: "Add charger", path: "/add-charger" },
-        { name: "Service vehicles", path: "/charger-on-wheels/vehicles" },
-        { name: "Pairable chargers", path: "/charger-on-wheels/pairable-chargers" },
-        { name: "CoW pricing", path: "/charger-on-wheels/pricing" },
-        { name: "CoW units", path: "/charger-on-wheels/units" },
-        { name: "Drivers", path: "/charger-on-wheels" },
-        { name: "Driver applications", path: "/charger-on-wheels/driver-applications" },
-        { name: "Telemetry", path: "/charger-on-wheels/telemetry" },
-        { name: "Duty policy", path: "/charger-on-wheels/duty-policy" },
+        { name: "Zones & pricing", path: "/charger-on-wheels/zones", paths: ["/charger-on-wheels/zones", "/charger-on-wheels/pricing"] },
+        { name: "Fleet setup", path: "/charger-on-wheels/vehicles", paths: ["/charger-on-wheels/vehicles", "/charger-on-wheels/pairable-chargers"] },
+        { name: "Units & telemetry", path: "/charger-on-wheels/units", paths: ["/charger-on-wheels/units", "/charger-on-wheels/telemetry"] },
+        { name: "Drivers & policies", path: "/charger-on-wheels", paths: ["/charger-on-wheels", "/charger-on-wheels/driver-applications", "/charger-on-wheels/duty-policy"] },
       ],
     },
     { name: "Revenue Management", icon: FaWallet, path: "/revenue/overview" },
@@ -339,7 +333,7 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
                     {isExpanded && cowExpanded && (
                       <div className="ml-5 mt-1 space-y-1 border-l border-white/20 pl-3">
                         {item.children.map((child) => {
-                          const childActive = location.pathname === child.path && (
+                          const childActive = (child.paths?.includes(location.pathname) || location.pathname === child.path) && (
                             child.path !== '/add-charger' || location.state?.fromCow === true
                           );
                           return (
