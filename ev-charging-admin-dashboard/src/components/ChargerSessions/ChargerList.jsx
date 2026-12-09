@@ -37,7 +37,8 @@ import {
   Trash2,
   Pause,
   RefreshCw,
-  Phone
+  Phone,
+  Layers
 } from 'lucide-react';
 
 import Sidebar from '../Sidebar/Sidebar';
@@ -300,6 +301,8 @@ const ChargersAndSessions = () => {
   const [operationalStatusFilter, setOperationalStatusFilter] =
     useState('All');
   const [ocppStatusFilter, setOcppStatusFilter] =
+    useState('All');
+  const [usageScopeFilter, setUsageScopeFilter] =
     useState('All');
 
   useEffect(() => {
@@ -748,6 +751,40 @@ const ChargersAndSessions = () => {
   // FILTER CHARGERS
   // ============================================================================
 
+  const getChargerLocationName = charger => {
+    const scope = (charger?.usage_scope || '').toUpperCase();
+    if (scope === 'COW_ONLY') {
+      return charger?.zone_name || 'N/A';
+    }
+    if (scope === 'HUB_ONLY') {
+      return charger?.hub_name || 'N/A';
+    }
+    return charger?.hub_name || charger?.zone_name || 'N/A';
+  };
+
+  const getUsageScopeBadge = usageScope => {
+    const scope = (usageScope || '').toUpperCase();
+    if (scope === 'COW_ONLY') {
+      return {
+        label: 'CoW Only',
+        className: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      };
+    }
+    if (scope === 'HUB_ONLY') {
+      return {
+        label: 'Hub Only',
+        className: 'bg-indigo-50 text-indigo-700 border-indigo-200'
+      };
+    }
+    if (scope === 'ANY') {
+      return {
+        label: 'Any',
+        className: 'bg-slate-100 text-slate-700 border-slate-200'
+      };
+    }
+    return null;
+  };
+
   const filteredChargers = visibleChargers.filter(
     charger => {
       const chargerShortId =
@@ -757,6 +794,8 @@ const ChargersAndSessions = () => {
 
       const searchText =
         searchQuery.toLowerCase();
+
+      const locationName = getChargerLocationName(charger);
 
       const matchesSearch =
         (charger.charger_name || '')
@@ -768,9 +807,20 @@ const ChargersAndSessions = () => {
         (charger.serial_number || '')
           .toLowerCase()
           .includes(searchText) ||
+        locationName
+          .toLowerCase()
+          .includes(searchText) ||
         (charger.hub_name || '')
           .toLowerCase()
+          .includes(searchText) ||
+        (charger.zone_name || '')
+          .toLowerCase()
           .includes(searchText);
+
+      const matchesUsageScope =
+        usageScopeFilter === 'All' ||
+        (charger.usage_scope || '').toUpperCase() ===
+          usageScopeFilter;
 
       const matchesOcppStatus =
         ocppStatusFilter === 'All' ||
@@ -815,6 +865,7 @@ const ChargersAndSessions = () => {
 
       return (
         matchesSearch &&
+        matchesUsageScope &&
         matchesOcppStatus &&
         matchesChargerStatus &&
         matchesOperationalStatus
@@ -1626,6 +1677,34 @@ const ChargersAndSessions = () => {
 
             <div className="flex items-center gap-3 flex-wrap">
               <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                <Layers size={16} className="text-blue-500" />
+                Usage Scope:
+              </span>
+
+              <select
+                value={usageScopeFilter}
+                onChange={event =>
+                  setUsageScopeFilter(
+                    event.target.value
+                  )
+                }
+                className="text-sm px-3 py-1.5 rounded-full border border-gray-300 bg-white text-gray-700"
+              >
+                <option value="All">
+                  All Scopes
+                </option>
+                <option value="HUB_ONLY">
+                  Hub Only
+                </option>
+                <option value="COW_ONLY">
+                  CoW Only
+                </option>
+                <option value="ANY">
+                  Any
+                </option>
+              </select>
+
+              <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
                 <Battery size={16} className="text-blue-500" />
                 Admin Status:
               </span>
@@ -1767,7 +1846,7 @@ const ChargersAndSessions = () => {
                         </th>
 
                         <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase">
-                          Hub Name
+                          Hub / Zone Name
                         </th>
 
                         <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase">
@@ -1889,7 +1968,23 @@ const ChargersAndSessions = () => {
                               </td>
 
                               <td className="px-4 py-3 text-sm text-gray-600">
-                                {charger.hub_name || 'N/A'}
+                                <div className="flex flex-col items-start gap-1">
+                                  <span className="font-medium text-gray-700">
+                                    {getChargerLocationName(charger)}
+                                  </span>
+                                  {(() => {
+                                    const scopeBadge = getUsageScopeBadge(
+                                      charger.usage_scope
+                                    );
+                                    return scopeBadge ? (
+                                      <span
+                                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${scopeBadge.className}`}
+                                      >
+                                        {scopeBadge.label}
+                                      </span>
+                                    ) : null;
+                                  })()}
+                                </div>
                               </td>
 
                               <td className="px-4 py-3 text-sm text-gray-500">

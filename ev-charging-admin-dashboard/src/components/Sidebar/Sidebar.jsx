@@ -82,8 +82,8 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
       path: "/charger-on-wheels",
       children: [
         { name: "Zones & pricing", path: "/charger-on-wheels/zones", paths: ["/charger-on-wheels/zones", "/charger-on-wheels/pricing"] },
-        { name: "Fleet setup", path: "/charger-on-wheels/vehicles", paths: ["/charger-on-wheels/vehicles", "/charger-on-wheels/pairable-chargers"] },
-        { name: "Units & telemetry", path: "/charger-on-wheels/units", paths: ["/charger-on-wheels/units", "/charger-on-wheels/telemetry"] },
+        { name: "Fleet setup", path: "/charger-on-wheels/vehicles", paths: ["/charger-on-wheels/vehicles", "/charger-on-wheels/pairable-chargers", "/charger-on-wheels/paired-chargers"] },
+        { name: "Units & telemetry", path: "/charger-on-wheels/units", paths: ["/charger-on-wheels/units", "/charger-on-wheels/fixed-spots", "/charger-on-wheels/telemetry"] },
         { name: "Drivers & policies", path: "/charger-on-wheels", paths: ["/charger-on-wheels", "/charger-on-wheels/driver-applications", "/charger-on-wheels/duty-policy"] },
       ],
     },

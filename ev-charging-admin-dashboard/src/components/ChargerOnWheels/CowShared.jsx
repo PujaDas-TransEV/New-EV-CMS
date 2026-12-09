@@ -5,6 +5,7 @@ import {
   BatteryCharging,
   ClipboardCheck,
   CircleHelp,
+  Link2,
   MapPinned,
   Truck,
   Settings2,
@@ -33,10 +34,12 @@ export const cowConfigurationTabs = [
 export const cowFleetTabs = [
   { key: 'fleet', label: 'Service vehicles', path: '/charger-on-wheels/vehicles', icon: Truck },
   { key: 'chargers', label: 'Pairable chargers', path: '/charger-on-wheels/pairable-chargers', icon: Zap },
+  { key: 'paired-chargers', label: 'Paired chargers', path: '/charger-on-wheels/paired-chargers', icon: Link2 },
 ];
 
 export const cowUnitTabs = [
   { key: 'units', label: 'CoW units', path: '/charger-on-wheels/units', icon: BatteryCharging },
+  { key: 'fixed-spots', label: 'Fixed spots', path: '/charger-on-wheels/fixed-spots', icon: MapPinned },
   { key: 'telemetry', label: 'Telemetry', path: '/charger-on-wheels/telemetry', icon: Activity },
 ];
 

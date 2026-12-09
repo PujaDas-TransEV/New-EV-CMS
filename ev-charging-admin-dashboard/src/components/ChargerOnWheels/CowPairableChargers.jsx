@@ -45,6 +45,7 @@ export default function CowPairableChargers() {
   const [loading, setLoading] = useState(true);
   const [vehiclesLoading, setVehiclesLoading] = useState(true);
   const [unitsLoading, setUnitsLoading] = useState(true);
+  const [pairingsVerified, setPairingsVerified] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [vehicleError, setVehicleError] = useState('');
@@ -113,7 +114,10 @@ export default function CowPairableChargers() {
         unitChargerKeys(unit).forEach((key) => pairings.set(key, unit));
       });
       setUnitByChargerKey(pairings);
+      setPairingsVerified(true);
     } catch (requestError) {
+      setUnitByChargerKey(new Map());
+      setPairingsVerified(false);
       setUnitsError(requestError.message || 'Could not verify existing CoW charger pairings.');
     } finally {
       setUnitsLoading(false);
@@ -200,6 +204,10 @@ export default function CowPairableChargers() {
     }
   };
 
+  const eligibleChargers = chargers.filter((charger) =>
+    !chargerKeys(charger).some((key) => unitByChargerKey.has(key)),
+  );
+
   return (
     <CowPageFrame
       title="Pairable chargers"
@@ -217,7 +225,7 @@ export default function CowPairableChargers() {
         </div>
       )}
     >
-      <CowError onDismiss={() => { setError(''); setVehicleError(''); setUnitsError(''); }}>{error || vehicleError || unitsError}</CowError>
+      <CowError onDismiss={() => { setError(''); setVehicleError(''); }}>{error || vehicleError || unitsError}</CowError>
       {notice && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"><span>{notice}</span><button type="button" className="font-bold" onClick={() => setNotice('')}>Dismiss</button></div>}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
@@ -234,6 +242,7 @@ export default function CowPairableChargers() {
           <p className="mt-2 text-sm text-slate-600">Create the unit here, then assign it to an active zone.</p>
         </div>
       </div>
+
       {!vehiclesLoading && vehicles.length === 0 && !vehicleError && (
         <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">No active service vehicles are available. Register or activate a vehicle in the CoW Vehicles tab before pairing a charger.</p>
       )}
@@ -253,12 +262,20 @@ export default function CowPairableChargers() {
             aria-label="Search pairable chargers"
           />
         </div>
-        {loading ? (
+        {loading || unitsLoading ? (
           <div className="p-12 text-center text-sm text-slate-500">Loading pairable chargers…</div>
-        ) : chargers.length === 0 ? (
+        ) : !pairingsVerified ? (
+          <div role="alert" className="p-12 text-center text-sm text-amber-800">
+            Existing pairings could not be checked, so eligible chargers cannot be shown safely. Refresh to try again.
+          </div>
+        ) : eligibleChargers.length === 0 ? (
           <div className="p-12 text-center">
-            <h3 className="font-semibold text-slate-800">No pairable chargers found</h3>
-            <p className="mt-1 text-sm text-slate-500">Try another search or check charger deployment eligibility.</p>
+            <h3 className="font-semibold text-slate-800">No eligible chargers found</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              {chargers.length > 0
+                ? 'All chargers in this result are already paired. View their vehicle assignments in the Paired chargers tab.'
+                : 'Try another search or check charger deployment eligibility.'}
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -273,10 +290,7 @@ export default function CowPairableChargers() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {chargers.map((charger) => {
-                  const pairedUnit = chargerKeys(charger)
-                    .map((key) => unitByChargerKey.get(key))
-                    .find(Boolean);
+                {eligibleChargers.map((charger) => {
                   return (
                   <tr key={charger.id} className="transition hover:bg-emerald-50/40">
                     <td className="px-5 py-4">
@@ -294,29 +308,15 @@ export default function CowPairableChargers() {
                     </td>
                     <td className="px-5 py-4"><CowStatus value={charger.status} /></td>
                     <td className="px-5 py-4 text-right">
-                      {pairedUnit ? (
-                        <div className="inline-flex flex-col items-end gap-1">
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1.5 text-xs font-bold text-violet-800">
-                            <Link2 size={14} /> Already paired
-                          </span>
-                          <span className="text-xs font-semibold text-slate-700">{pairedUnit.code || 'CoW unit'}</span>
-                          {pairedUnit.vehicle?.registration_number && <span className="text-xs text-slate-500">Vehicle: {pairedUnit.vehicle.registration_number}</span>}
-                        </div>
-                      ) : unitsLoading ? (
-                        <span className="text-xs font-semibold text-slate-500">Checking pair status…</span>
-                      ) : unitsError ? (
-                        <span className="text-xs font-semibold text-amber-700">Pairing status unavailable</span>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={vehiclesLoading || vehicles.length === 0}
-                          title={vehicles.length === 0 && !vehiclesLoading ? 'Register an active service vehicle first' : undefined}
-                          onClick={() => openPairForm(charger)}
-                          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <Link2 size={15} /> Pair as CoW unit
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        disabled={vehiclesLoading || vehicles.length === 0}
+                        title={vehicles.length === 0 && !vehiclesLoading ? 'Register an active service vehicle first' : undefined}
+                        onClick={() => openPairForm(charger)}
+                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Link2 size={15} /> Pair as CoW unit
+                      </button>
                     </td>
                   </tr>
                   );
@@ -326,7 +326,7 @@ export default function CowPairableChargers() {
           </div>
         )}
         <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3">
-          <span className="text-xs text-slate-500">Showing {chargers.length} chargers</span>
+          <span className="text-xs text-slate-500">Showing {eligibleChargers.length} eligible chargers</span>
           {nextCursor && <button type="button" onClick={() => setCursor(nextCursor)} className={secondaryButtonClass}>Next page</button>}
         </div>
       </section>
