@@ -67,7 +67,6 @@ import {
   PieChart,
   TrendingUp,
   TrendingDown,
-  DollarSign,
   Percent,
   Award,
   Star,

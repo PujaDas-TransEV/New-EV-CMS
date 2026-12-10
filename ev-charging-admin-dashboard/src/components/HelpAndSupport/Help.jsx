@@ -21,7 +21,6 @@ import {
   Plus as PlusIcon,
   Zap,
   Layers,
-  DollarSign,
   Gauge,
   Wrench,
   Award,
@@ -511,8 +510,8 @@ const HelpSupport = () => {
     </div>
   );
 
-  // Module FAQ Page Component
-  const ModuleFAQPage = ({ moduleId }) => {
+  // Module FAQ Page renderer
+  const renderModuleFAQPage = (moduleId) => {
     const moduleData = faqData[moduleId];
     const moduleInfo = modules.find(m => m.id === moduleId);
     
@@ -891,7 +890,7 @@ const HelpSupport = () => {
 
         {/* MAIN CONTENT */}
         <div className="p-6 max-w-4xl mx-auto">
-          <ModuleFAQPage moduleId={currentPage} />
+          {renderModuleFAQPage(currentPage)}
         </div>
       </div>
     </div>

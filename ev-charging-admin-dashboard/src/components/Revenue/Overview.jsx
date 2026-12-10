@@ -9,9 +9,9 @@ import {
   ArrowRight, Check, Circle, Info, Map, Navigation, Target, List, Grid, Radio,
   RadioButton, Search as SearchIcon, Gauge, Database, RefreshCw, Globe2, Crosshair,
   Compass, AlertTriangle, CreditCard, Banknote, Landmark, File, Users, Server,
-  Activity, BarChart, PieChart, TrendingUp, TrendingDown, DollarSign, Percent,
+  Activity, BarChart, PieChart, TrendingUp, TrendingDown, IndianRupee, Percent,
   Award, Star, UserCheck, UserX, Clock as ClockIcon, Calendar as CalendarIcon,
-  Filter, Download, Printer, Share2, Copy, Link, Wallet, Receipt, Coins, Ticket, Truck,
+  Filter, Download, Printer, Share2, Copy, Link, Wallet, Coins, Ticket, Truck,
   GripVertical, ChevronRight as ChevronRightIcon, Minus, Plus as PlusIcon, FileDown,
   ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon2, FileSpreadsheet
 } from 'lucide-react';
@@ -673,7 +673,7 @@ const RevenueManagement = () => {
       return (
         <div className="flex flex-col items-center justify-center py-16">
           <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-            <Receipt className="w-10 h-10 text-gray-300" />
+            <IndianRupee className="w-10 h-10 text-gray-300" />
           </div>
           <p className="text-lg font-semibold text-gray-600">No Data Found</p>
           <p className="text-sm text-gray-400 mt-1">No charger transactions available for the selected filters</p>

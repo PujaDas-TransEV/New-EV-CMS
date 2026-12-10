@@ -196,7 +196,7 @@ function DriverDetails({
   const email = profile?.email;
 
   return (
-    <aside className="fixed inset-0 z-50 flex justify-end bg-slate-950/30" onMouseDown={onClose}>
+    <aside className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-sm" onMouseDown={onClose}>
       <section
         className="flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl"
         onMouseDown={(event) => event.stopPropagation()}
@@ -1236,15 +1236,17 @@ export default function ChargerOnWheels() {
       )}
 
       {unitHistory && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={() => setUnitHistory(null)}>
-          <section role="dialog" aria-modal="true" aria-label="Driver unit assignment history" className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md" onMouseDown={() => setUnitHistory(null)}>
+          <section role="dialog" aria-modal="true" aria-label="Driver unit assignment history" className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_24px_70px_-15px_rgba(15,23,42,0.35)] ring-1 ring-black/5" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="h-1 w-full shrink-0 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50/90 via-white to-emerald-50/50 px-6 py-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Unit assignment history</h2>
-                <p className="mt-1 text-sm text-slate-500">{getDriverName(unitHistory.driver)}</p>
+                <h2 className="text-lg font-bold tracking-tight text-slate-900">Unit assignment history</h2>
+                <p className="mt-0.5 text-sm text-slate-500">{getDriverName(unitHistory.driver)}</p>
               </div>
-              <button type="button" onClick={() => setUnitHistory(null)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="Close unit history"><X size={18} /></button>
+              <button type="button" onClick={() => setUnitHistory(null)} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white text-slate-500 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-800" aria-label="Close unit history"><X size={18} /></button>
             </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">
             <div className="space-y-3">
               {unitHistory.items.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No unit assignment history found.</p> : unitHistory.items.map((item, index) => (
                 <article key={item.id ?? `${item.unit_id}-${item.assigned_at}-${index}`} className="rounded-xl border border-slate-200 p-4">
@@ -1258,6 +1260,7 @@ export default function ChargerOnWheels() {
               ))}
             </div>
             {unitHistory.nextCursor && <div className="mt-4 flex justify-end"><button type="button" onClick={() => fetchDriverUnitHistory(unitHistory.driver, unitHistory.nextCursor)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Load older assignments</button></div>}
+            </div>
           </section>
         </div>
       )}
@@ -1270,8 +1273,10 @@ export default function ChargerOnWheels() {
       )}
 
       {confirmAction && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={() => !actionLoading && setConfirmAction(null)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="cow-confirm-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md" onMouseDown={() => !actionLoading && setConfirmAction(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="cow-confirm-title" className="w-full max-w-md overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_24px_70px_-15px_rgba(15,23,42,0.35)] ring-1 ring-black/5" onMouseDown={(event) => event.stopPropagation()}>
+            <div className={`h-1 w-full ${confirmAction.type === 'suspend' ? 'bg-gradient-to-r from-red-500 to-rose-500' : 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500'}`} />
+            <div className="p-6">
             <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${confirmAction.type === 'reinstate' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
               {confirmAction.type === 'reinstate' ? <ShieldCheck size={21} /> : <AlertCircle size={21} />}
             </div>
@@ -1287,6 +1292,7 @@ export default function ChargerOnWheels() {
                 {actionLoading && <Loader2 size={15} className="animate-spin" />}
                 {actionLoading ? 'Working...' : `Confirm ${activeActionName}`}
               </button>
+            </div>
             </div>
           </div>
         </div>

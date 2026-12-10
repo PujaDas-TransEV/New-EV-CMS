@@ -53,7 +53,6 @@ import {
   Search as SearchIcon,
   FileText,
   Tag,
-  DollarSign,
   Calendar as CalendarIcon,
   Clock as ClockIcon,
   Percent,
@@ -716,7 +715,7 @@ const AddCustomerTariff = () => {
                   <span className="text-green-700 font-medium">Secure</span>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-2 bg-white border border-green-200 rounded-xl shadow-sm">
-                  <DollarSign size={16} className="text-green-600" />
+                  <IndianRupee size={16} className="text-green-600" />
                   <span className="text-green-700 font-medium">Pricing</span>
                 </div>
               </div>
@@ -1038,7 +1037,7 @@ const AddCustomerTariff = () => {
                   </label>
                   <div className="relative">
                     <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                      <DollarSign size={18} />
+                      <IndianRupee size={18} />
                     </div>
                     <select
                       name="price_type"

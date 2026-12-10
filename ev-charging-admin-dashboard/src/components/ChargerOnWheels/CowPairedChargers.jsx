@@ -12,8 +12,13 @@ import {
   secondaryButtonClass,
 } from './CowShared';
 
-const hasPairedCharger = (unit) =>
-  Boolean(unit?.charger?.id || unit?.charger?.charger_id || unit?.charger_id);
+const getPairedItems = (body) => {
+  const items = responseItems(body);
+  if (items.length > 0) return items;
+  if (Array.isArray(body?.chargers)) return body.chargers;
+  if (Array.isArray(body?.data?.chargers)) return body.data.chargers;
+  return [];
+};
 
 export default function CowPairedChargers() {
   const { authenticatedRequest } = useAuth();
@@ -25,26 +30,26 @@ export default function CowPairedChargers() {
     setLoading(true);
     setError('');
     try {
-      const units = [];
+      const items = [];
       let cursor = '';
       const visitedCursors = new Set();
       while (true) {
         const params = new URLSearchParams({ limit: '100' });
         if (cursor) params.set('cursor', cursor);
-        const response = await authenticatedRequest(`${COW_API}/units?${params}`, { method: 'GET' });
+        const response = await authenticatedRequest(`${COW_API}/paired-chargers?${params}`, { method: 'GET' });
         const body = await responseJson(response, 'Could not load paired chargers.');
-        units.push(...responseItems(body));
+        items.push(...getPairedItems(body));
 
         const nextCursor = body?.next_cursor ?? body?.data?.next_cursor ?? null;
         if (!nextCursor) break;
         if (visitedCursors.has(nextCursor)) {
-          throw new Error('The CoW unit list returned a repeated cursor.');
+          throw new Error('The paired chargers list returned a repeated cursor.');
         }
         visitedCursors.add(nextCursor);
         cursor = nextCursor;
       }
 
-      setPairedUnits(units.filter(hasPairedCharger));
+      setPairedUnits(items);
     } catch (requestError) {
       setPairedUnits([]);
       setError(requestError.message || 'Could not load paired chargers.');
@@ -108,21 +113,39 @@ export default function CowPairedChargers() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {pairedUnits.map((unit) => {
-                  const chargerId = unit.charger?.charger_id ?? unit.charger_id ?? unit.charger?.id;
-                  const vehicleRegistration = unit.vehicle?.registration_number ?? unit.vehicle_number;
-                  const vehicleId = unit.vehicle?.id ?? unit.vehicle_id;
-                  const vehicleDescription = [unit.vehicle?.make, unit.vehicle?.model].filter(Boolean).join(' ');
+                {pairedUnits.map((item) => {
+                  const unitId = item.unit?.id ?? item.unit_id ?? item.id;
+                  const unitCode = item.unit?.code ?? item.unit_code ?? item.code;
+                  const chargerName =
+                    item.charger?.charger_name ??
+                    item.charger?.name ??
+                    item.charger_name ??
+                    item.name;
+                  const chargerId =
+                    item.charger?.charger_id ??
+                    item.charger_id ??
+                    item.charger?.id ??
+                    item.id;
+                  const vehicleRegistration =
+                    item.vehicle?.registration_number ??
+                    item.vehicle_registration_number ??
+                    item.vehicle_number;
+                  const vehicleId = item.vehicle?.id ?? item.vehicle_id;
+                  const vehicleDescription = [item.vehicle?.make, item.vehicle?.model]
+                    .filter(Boolean)
+                    .join(' ');
+                  const zoneName = item.zone?.name ?? item.zone_name;
+                  const status = item.unit?.status ?? item.unit_status ?? item.status;
                   return (
-                    <tr key={unit.id ?? `${unit.code}-${chargerId}`} className="hover:bg-slate-50/70">
+                    <tr key={`${unitId ?? unitCode ?? 'unit'}-${chargerId ?? 'charger'}`} className="hover:bg-slate-50/70">
                       <td className="px-5 py-4">
-                        <p className="font-semibold text-slate-900">{unit.code || 'CoW unit'}</p>
-                        <p className="mt-1 text-xs text-slate-500">{unit.id || '—'}</p>
+                        <p className="font-semibold text-slate-900">{unitCode || 'CoW unit'}</p>
+                        <p className="mt-1 text-xs text-slate-500">{unitId || '—'}</p>
                       </td>
                       <td className="px-5 py-4">
                         <p className="inline-flex items-center gap-2 font-semibold text-slate-900">
                           <Zap size={15} className="text-violet-600" />
-                          {unit.charger?.charger_name ?? unit.charger?.name ?? 'Charger details unavailable'}
+                          {chargerName ?? 'Charger details unavailable'}
                         </p>
                         <p className="mt-1 text-xs text-slate-500">{chargerId || 'Charger ID unavailable'}</p>
                       </td>
@@ -133,8 +156,8 @@ export default function CowPairedChargers() {
                         </p>
                         <p className="mt-1 text-xs text-slate-500">{vehicleDescription || vehicleId || '—'}</p>
                       </td>
-                      <td className="px-5 py-4 text-slate-700">{unit.zone?.name ?? 'Not assigned'}</td>
-                      <td className="px-5 py-4"><CowStatus value={unit.status} /></td>
+                      <td className="px-5 py-4 text-slate-700">{zoneName ?? 'Not assigned'}</td>
+                      <td className="px-5 py-4"><CowStatus value={status} /></td>
                     </tr>
                   );
                 })}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
   Activity,
@@ -10,6 +10,7 @@ import {
   Truck,
   Settings2,
   UsersRound,
+  X,
   Zap,
 } from 'lucide-react';
 import Sidebar from '../Sidebar/Sidebar';
@@ -244,21 +245,44 @@ export function CowError({ children, onDismiss }) {
   );
 }
 
-export function CowModal({ title, onClose, children, wide = false }) {
+export function CowModal({ title, subtitle, onClose, children, wide = false }) {
+  useEffect(() => {
+    if (!onClose) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6" onMouseDown={onClose}>
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-md sm:p-6"
+      onMouseDown={onClose}
+    >
       <section
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-3xl border border-white/60 bg-white shadow-2xl ring-1 ring-black/5 ${wide ? 'max-w-6xl' : 'max-w-3xl'}`}
+        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_24px_70px_-15px_rgba(15,23,42,0.35)] ring-1 ring-black/5 ${wide ? 'max-w-6xl' : 'max-w-3xl'}`}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-5 py-4 sm:px-7">
-          <h2 className="text-lg font-bold text-slate-900 sm:text-xl">{title}</h2>
-          <button type="button" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-2xl leading-none text-slate-400 transition hover:bg-slate-200 hover:text-slate-700" aria-label="Close dialog">×</button>
+        <div className="h-1 w-full shrink-0 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50/90 via-white to-emerald-50/50 px-5 py-4 sm:px-7">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-xl">{title}</h2>
+            {subtitle && <p className="mt-0.5 truncate text-xs text-slate-500">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white text-slate-500 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-800"
+            aria-label="Close dialog"
+          >
+            <X size={18} />
+          </button>
         </header>
-        <div className="min-h-0 overflow-y-auto p-5 sm:p-7">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">{children}</div>
       </section>
     </div>
   );

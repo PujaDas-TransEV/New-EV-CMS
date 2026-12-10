@@ -53,7 +53,6 @@ import {
   Search as SearchIcon,
   FileText,
   Tag,
-  DollarSign,
   Calendar as CalendarIcon,
   Clock as ClockIcon,
   Percent,
@@ -68,7 +67,6 @@ import {
   Link as LinkIcon,
   CreditCard,
   Wallet,
-  Receipt,
   TrendingUp,
   TrendingDown,
   BarChart,
@@ -662,7 +660,7 @@ const AddChargerTariff = () => {
                   <span className="text-blue-700 font-medium">Secure</span>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-2 bg-white border border-blue-200 rounded-xl shadow-sm">
-                  <DollarSign size={16} className="text-blue-600" />
+                  <IndianRupee size={16} className="text-blue-600" />
                   <span className="text-blue-700 font-medium">Pricing</span>
                 </div>
               </div>
@@ -984,7 +982,7 @@ const AddChargerTariff = () => {
                   </label>
                   <div className="relative">
                     <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                      <DollarSign size={18} />
+                      <IndianRupee size={18} />
                     </div>
                     <select
                       name="price_type"
@@ -1197,7 +1195,7 @@ const AddChargerTariff = () => {
             <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition group">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl flex items-center justify-center group-hover:scale-110 transition">
-                  <Receipt className="w-5 h-5 text-purple-600" />
+                  <IndianRupee className="w-5 h-5 text-purple-600" />
                 </div>
                 <h4 className="font-semibold text-gray-900">Flexible Pricing</h4>
               </div>

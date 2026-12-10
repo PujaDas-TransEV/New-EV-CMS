@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, CircleDollarSign, Clock3, Layers3, RefreshCw, Zap } from 'lucide-react';
+import { CheckCircle2, Clock3, IndianRupee, Layers3, RefreshCw, Zap } from 'lucide-react';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   CPO_API,
@@ -606,7 +606,7 @@ export default function CowPricing({ revenue = false }) {
         <div className={`bg-gradient-to-br ${tone} p-5 text-white`}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/15"><CircleDollarSign size={22} /></span>
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/15"><IndianRupee size={22} /></span>
               <div>
                 <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em]">{sheet.channel}</span>
                 <h3 className="mt-2 text-lg font-bold">{sheet.is_group_override ? 'Customer-group override' : 'Zone default'}</h3>
@@ -691,7 +691,7 @@ export default function CowPricing({ revenue = false }) {
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-700 p-5 text-white shadow-lg">
           <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-emerald-300/10 blur-2xl" />
           <div className="relative">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-emerald-100"><CircleDollarSign size={25} /></span>
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-emerald-100"><IndianRupee size={25} /></span>
             <p className="mt-4 text-xs font-bold uppercase tracking-[0.16em] text-emerald-200">Zone pricing</p>
             <h2 className="mt-1 text-xl font-bold">Choose a service zone</h2>
             <p className="mt-2 text-sm leading-5 text-white/70">Review rates and readiness for one operating area.</p>
@@ -765,7 +765,7 @@ export default function CowPricing({ revenue = false }) {
           <div className="p-12 text-center text-sm text-slate-500">Loading price sheets…</div>
         ) : visibleSheets.length === 0 ? (
           <div className="p-12 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-emerald-100 to-cyan-100 text-emerald-700"><CircleDollarSign size={25} /></span>
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-emerald-100 to-cyan-100 text-emerald-700"><IndianRupee size={25} /></span>
             <h3 className="mt-4 font-bold text-slate-900">No price sheets for this selection</h3>
             <p className="mt-1 text-sm text-slate-500">Create a zone-default sheet first, then add any customer-group overrides.</p>
           </div>

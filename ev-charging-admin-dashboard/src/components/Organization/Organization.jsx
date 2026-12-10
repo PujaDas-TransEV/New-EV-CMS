@@ -32,7 +32,6 @@ import {
   Zap,
   Award,
   TrendingUp,
-  DollarSign,
   Crown,
   Star,
   Calendar as CalendarIcon,
