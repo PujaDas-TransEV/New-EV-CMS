@@ -23,10 +23,8 @@ import {
   Layers,
   Grid,
   List,
-  DollarSign,
   Percent,
   IndianRupee,
-  Receipt,
   BarChart,
   PieChart,
   Zap,
@@ -180,7 +178,7 @@ const Tax = () => {
     {
       id: 'tax',
       label: 'Tax',
-      icon: Receipt,
+      icon: IndianRupee,
       path: '/revenue/tax',
     },
     {
@@ -1210,7 +1208,7 @@ const Tax = () => {
         {/* HEADER */}
         <div className="p-4 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-blue-600" />
+            <IndianRupee className="w-5 h-5 text-blue-600" />
 
             <h3 className="font-semibold text-gray-900 text-base">
               GST Profile Details
@@ -1438,7 +1436,7 @@ const Tax = () => {
                           Total GST
                         </span>
 
-                        <Receipt
+                        <IndianRupee
                           size={17}
                           className="text-green-600"
                         />
@@ -1956,7 +1954,7 @@ const Tax = () => {
                     0 ? (
                     <div className="text-center py-8">
 
-                      <Receipt className="w-12 h-12 text-gray-300 mx-auto mb-2" />
+                      <IndianRupee className="w-12 h-12 text-gray-300 mx-auto mb-2" />
 
                       <p className="text-gray-500 text-sm">
                         No GST profiles
@@ -2129,7 +2127,7 @@ const Tax = () => {
               ) : (
                 <div className="text-center py-12 bg-white rounded-2xl border-2 border-dashed border-gray-200">
 
-                  <Receipt className="w-16 h-16 text-gray-300 mx-auto mb-3" />
+                  <IndianRupee className="w-16 h-16 text-gray-300 mx-auto mb-3" />
 
                   <p className="text-gray-500 font-medium">
                     Select a GST Profile
@@ -2183,7 +2181,7 @@ const Tax = () => {
 
                     <div className="flex items-center gap-2">
 
-                      <Receipt className="w-5 h-5 text-blue-600" />
+                      <IndianRupee className="w-5 h-5 text-blue-600" />
 
                       <h3 className="text-lg font-semibold text-gray-900">
                         Edit GST Profile

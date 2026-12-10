@@ -70,7 +70,6 @@ import {
   PieChart,
   CreditCard,
   Coins,
-  DollarSign,
   IndianRupee,
   Sparkles,
   Crown,

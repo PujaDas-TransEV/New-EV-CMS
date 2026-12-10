@@ -93,6 +93,8 @@ const ReportsAnalytics = () => {
   const [detailData, setDetailData] = useState([]);
   const [filteredData, setFilteredData] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [usageScopeFilter, setUsageScopeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedDateStr, setSelectedDateStr] = useState('');
 
@@ -112,11 +114,72 @@ const ReportsAnalytics = () => {
   ];
 
   // ============================================================================
-  // Filter helper — used by both filterByDate and the search filter
+  // Charger location & usage scope helpers
+  // ============================================================================
+  const getChargerLocationName = (item) => {
+    const scope = (item?.usage_scope || '').toUpperCase();
+    if (scope === 'COW_ONLY') {
+      return item?.zone_name || item?.zone?.name || 'N/A';
+    }
+    if (scope === 'HUB_ONLY') {
+      return item?.hub_name || item?.hub?.name || 'N/A';
+    }
+    return item?.hub_name || item?.hub?.name || item?.zone_name || item?.zone?.name || 'N/A';
+  };
+
+  const getUsageScopeBadge = (usageScope) => {
+    const scope = (usageScope || '').toUpperCase();
+    if (scope === 'COW_ONLY') {
+      return { label: 'CoW Only', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+    }
+    if (scope === 'HUB_ONLY') {
+      return { label: 'Hub Only', className: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+    }
+    if (scope === 'ANY') {
+      return { label: 'Any', className: 'bg-slate-100 text-slate-700 border-slate-200' };
+    }
+    return null;
+  };
+
+  // ============================================================================
+  // Filter helper — used by both filterByDate and the search/scope/status filters
   // ============================================================================
   const filterByDateStr = (items, dateStr) => {
     if (!dateStr) return items;
     return items.filter(item => isSameLocalDay(getItemCreatedDate(item), dateStr));
+  };
+
+  const applyDetailFilters = (items, { dateStr = selectedDateStr, term = searchTerm, status = statusFilter, scope = usageScopeFilter } = {}) => {
+    let result = dateStr ? filterByDateStr(items, dateStr) : items;
+
+    if (selectedReportType === 'chargers' && scope !== 'all') {
+      result = result.filter(item => (item.usage_scope || '').toUpperCase() === scope);
+    }
+
+    if (status !== 'all') {
+      result = result.filter(item => {
+        const itemStatus = (item.payment_status || item.session_status || item.status || '').toUpperCase();
+        return itemStatus === status.toUpperCase();
+      });
+    }
+
+    if (term) {
+      const searchableFields = [
+        'transaction_id', 'session_id', 'charger_name', 'charger_id',
+        'customer_details', 'hub', 'payment_status', 'session_status',
+        'billed_amount', 'ocpp_transaction_id', 'hub_name', 'zone_name',
+        'name', 'email', 'phone',
+        'vehicle_number', 'type', 'make', 'model', 'customer_name', 'customer_email'
+      ];
+      result = result.filter(item =>
+        searchableFields.some(field => {
+          const value = typeof item[field] === 'object' ? JSON.stringify(item[field]) : item[field];
+          return value && value.toString().toLowerCase().includes(term);
+        })
+      );
+    }
+
+    return result;
   };
 
   // ============================================================================
@@ -135,7 +198,7 @@ const ReportsAnalytics = () => {
         items = data.chargers || data.data || data || [];
         items = items.map(item => ({
           ...item,
-          hub_name: item.hub_name || item.hub?.name || 'N/A',
+          hub_name: getChargerLocationName(item),
           charger_name: item.charger_name || item.name || 'Unnamed'
         }));
         stats = {
@@ -394,29 +457,7 @@ const ReportsAnalytics = () => {
     const term = e.target.value.toLowerCase();
     setSearchTerm(term);
 
-    // Search operates on top of the date-filtered set
-    const base = selectedDateStr ? filterByDateStr(detailData, selectedDateStr) : detailData;
-
-    if (!term) {
-      setFilteredData(base);
-      if (selectedReportType === 'revenue') recalculateRevenue(base);
-      return;
-    }
-
-    const filtered = base.filter(item => {
-      const searchableFields = [
-        'transaction_id', 'session_id', 'charger_name', 'charger_id',
-        'customer_details', 'hub', 'payment_status', 'session_status',
-        'billed_amount', 'ocpp_transaction_id', 'hub_name',
-        'name', 'email', 'phone',
-        'vehicle_number', 'type', 'make', 'model', 'customer_name', 'customer_email'
-      ];
-      return searchableFields.some(field => {
-        const value = typeof item[field] === 'object' ? JSON.stringify(item[field]) : item[field];
-        return value && value.toString().toLowerCase().includes(term);
-      });
-    });
-
+    const filtered = applyDetailFilters(detailData, { term });
     setFilteredData(filtered);
     if (selectedReportType === 'revenue') recalculateRevenue(filtered);
   };
@@ -514,6 +555,8 @@ const ReportsAnalytics = () => {
     setSelectedReportType(type);
     setIsDropdownOpen(false);
     setSearchTerm('');
+    setUsageScopeFilter('all');
+    setStatusFilter('all');
   };
 
   const handleLogout = async () => {
@@ -757,6 +800,24 @@ const ReportsAnalytics = () => {
                   Generate Report
                 </button>
 
+                {selectedReportType === 'chargers' && (
+                  <select
+                    aria-label="Filter chargers by usage scope"
+                    value={usageScopeFilter}
+                    onChange={(e) => {
+                      const scope = e.target.value;
+                      setUsageScopeFilter(scope);
+                      setFilteredData(applyDetailFilters(detailData, { scope }));
+                    }}
+                    className="px-3 py-2 text-sm bg-white border border-gray-200 text-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="all">All Scopes</option>
+                    <option value="HUB_ONLY">Hub Only</option>
+                    <option value="COW_ONLY">CoW Only</option>
+                    <option value="ANY">Any</option>
+                  </select>
+                )}
+
                 <button
                   onClick={() => setShowFilters(!showFilters)}
                   className="px-3 py-2 text-sm bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition flex items-center gap-1.5"
@@ -784,21 +845,14 @@ const ReportsAnalytics = () => {
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">Status</label>
                     <select
+                      value={statusFilter}
                       className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                       onChange={(e) => {
-                        const value = e.target.value;
-                        const base = selectedDateStr ? filterByDateStr(detailData, selectedDateStr) : detailData;
-                        if (value === 'all') {
-                          setFilteredData(base);
-                          if (selectedReportType === 'revenue') recalculateRevenue(base);
-                        } else {
-                          const filtered = base.filter(item => {
-                            const status = (item.payment_status || item.session_status || item.status || '').toUpperCase();
-                            return status === value.toUpperCase();
-                          });
-                          setFilteredData(filtered);
-                          if (selectedReportType === 'revenue') recalculateRevenue(filtered);
-                        }
+                        const status = e.target.value;
+                        setStatusFilter(status);
+                        const filtered = applyDetailFilters(detailData, { status });
+                        setFilteredData(filtered);
+                        if (selectedReportType === 'revenue') recalculateRevenue(filtered);
                       }}
                     >
                       <option value="all">All</option>
@@ -927,7 +981,7 @@ const ReportsAnalytics = () => {
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">SI</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Charger Name</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Charger ID</th>
-                          <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Hub Name</th>
+                          <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Hub / Zone Name</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Serial Number</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Status</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Max Power</th>
@@ -964,7 +1018,7 @@ const ReportsAnalytics = () => {
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Transaction ID</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Charger ID</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Charger Name</th>
-                          <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Hub Name</th>
+                          <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Hub / Zone Name</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Customer</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Amount</th>
                           <th className="text-left py-4 px-4 font-semibold text-gray-700 text-sm">Payment Status</th>
@@ -982,10 +1036,20 @@ const ReportsAnalytics = () => {
                               <td className="py-3 px-4 font-medium text-gray-800">{item.charger_name}</td>
                               <td className="py-3 px-4 font-mono text-xs text-gray-500">{item.charger_id || '-'}</td>
                               <td className="py-3 px-4 text-gray-600">
-                                <span className="inline-flex items-center gap-1.5 bg-gray-100 px-2.5 py-1 rounded-full text-xs">
-                                  <MapPinIcon size={12} className="text-blue-500" />
-                                  {item.hub_name}
-                                </span>
+                                <div className="flex flex-col items-start gap-1">
+                                  <span className="inline-flex items-center gap-1.5 bg-gray-100 px-2.5 py-1 rounded-full text-xs">
+                                    <MapPinIcon size={12} className="text-blue-500" />
+                                    {getChargerLocationName(item)}
+                                  </span>
+                                  {(() => {
+                                    const scopeBadge = getUsageScopeBadge(item.usage_scope);
+                                    return scopeBadge ? (
+                                      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${scopeBadge.className}`}>
+                                        {scopeBadge.label}
+                                      </span>
+                                    ) : null;
+                                  })()}
+                                </div>
                               </td>
                               <td className="py-3 px-4 text-gray-600 font-mono text-xs">{item.serial_number || '-'}</td>
                               <td className="py-3 px-4">
@@ -1060,10 +1124,20 @@ const ReportsAnalytics = () => {
                               <td className="py-3 px-4 font-mono text-xs text-gray-500">{item.charger_id || '-'}</td>
                               <td className="py-3 px-4 font-medium text-gray-800">{item.charger_name}</td>
                               <td className="py-3 px-4 text-gray-600">
-                                <span className="inline-flex items-center gap-1.5 bg-gray-100 px-2.5 py-1 rounded-full text-xs">
-                                  <MapPinIcon size={12} className="text-blue-500" />
-                                  {item.hub_name}
-                                </span>
+                                <div className="flex flex-col items-start gap-1">
+                                  <span className="inline-flex items-center gap-1.5 bg-gray-100 px-2.5 py-1 rounded-full text-xs">
+                                    <MapPinIcon size={12} className="text-blue-500" />
+                                    {getChargerLocationName(item)}
+                                  </span>
+                                  {(() => {
+                                    const scopeBadge = getUsageScopeBadge(item.usage_scope);
+                                    return scopeBadge ? (
+                                      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${scopeBadge.className}`}>
+                                        {scopeBadge.label}
+                                      </span>
+                                    ) : null;
+                                  })()}
+                                </div>
                               </td>
                               <td className="py-3 px-4 text-gray-600">{item.customer_name}</td>
                               <td className="py-3 px-4 font-semibold text-gray-800">{formatNumber(parseFloat(item.billed_amount) || 0)}</td>

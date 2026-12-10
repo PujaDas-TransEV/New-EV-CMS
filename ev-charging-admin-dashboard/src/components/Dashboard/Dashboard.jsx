@@ -15,7 +15,7 @@ import {
   Users,
   Server,
   Activity,
-  DollarSign,
+  IndianRupee,
   CheckCircle,
   AlertCircle,
   Settings,
@@ -1709,7 +1709,7 @@ const Dashboard = () => {
         case 'zap': return <Zap size={16} className="text-yellow-600" />;
         case 'wifi': return <Wifi size={16} className="text-purple-600" />;
         case 'battery': return <Battery size={16} className="text-indigo-600" />;
-        case 'dollar': return <DollarSign size={16} className="text-orange-600" />;
+        case 'dollar': return <IndianRupee size={16} className="text-orange-600" />;
         default: return <Activity size={16} className="text-gray-600" />;
       }
     };

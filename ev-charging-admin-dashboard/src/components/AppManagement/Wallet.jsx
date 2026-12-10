@@ -54,7 +54,6 @@ import {
   Search as SearchIcon,
   FileText,
   Tag,
-  DollarSign,
   Calendar as CalendarIcon,
   Clock as ClockIcon,
   Percent,

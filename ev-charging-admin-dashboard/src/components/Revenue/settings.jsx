@@ -27,10 +27,8 @@ import {
   Layers,
   Grid,
   List,
-  DollarSign,
   Percent,
   IndianRupee,
-  Receipt,
   BarChart,
   PieChart,
   Zap,
@@ -285,7 +283,7 @@ const Settings = () => {
     { id: 'driver_tariffs', label: 'Customer Tariffs', icon: Users, path: '/revenue/customer-tariffs' },
     { id: 'charger_tariffs', label: 'Charger Tariffs', icon: Zap, path: '/revenue/charger-tariffs' },
     { id: 'hub_tariffs', label: 'Hub Tariffs', icon: Layers, path: '/revenue/hub-tariffs' },
-    { id: 'tax', label: 'Tax', icon: Receipt, path: '/revenue/tax' },
+    { id: 'tax', label: 'Tax', icon: IndianRupee, path: '/revenue/tax' },
     { id: 'settings', label: 'Settings', icon: SettingsIcon, path: '/revenue/settings' }
   ];
 

@@ -34,7 +34,6 @@ import {
   Database,
   Server,
   Clock,
-  DollarSign,
   Wallet,
   Smartphone,
   QrCode,

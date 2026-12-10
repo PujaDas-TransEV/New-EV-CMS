@@ -103,24 +103,25 @@ function PolicyForm({ policy, legacy, saving, error, onClose, onSubmit }) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md"
       onMouseDown={() => !saving && onClose()}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="duty-policy-form-title"
-        className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="w-full max-w-lg overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_24px_70px_-15px_rgba(15,23,42,0.35)] ring-1 ring-black/5"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5">
+        <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50/90 via-white to-emerald-50/50 p-5 sm:px-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">Driver safety</p>
-            <h2 id="duty-policy-form-title" className="mt-1 text-xl font-bold text-slate-900">
+            <h2 id="duty-policy-form-title" className="mt-1 text-xl font-bold tracking-tight text-slate-900">
               {policy ? 'Edit duty policy' : 'Create duty policy'}
             </h2>
           </div>
-          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-50">
+          <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white text-slate-500 shadow-sm transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50">
             <X size={18} />
           </button>
         </div>
@@ -178,20 +179,21 @@ function DriverAssignment({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md"
       onMouseDown={() => !saving && onClose()}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="driver-assignment-title"
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_24px_70px_-15px_rgba(15,23,42,0.35)] ring-1 ring-black/5"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5">
+        <div className="h-1 w-full shrink-0 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50/90 via-white to-emerald-50/50 p-5 sm:px-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">Driver roster</p>
-            <h2 id="driver-assignment-title" className="mt-1 text-xl font-bold text-slate-900">Assign drivers</h2>
+            <h2 id="driver-assignment-title" className="mt-1 text-xl font-bold tracking-tight text-slate-900">Assign drivers</h2>
             <p className="mt-1 text-sm text-slate-500">Choose drivers for <span className="font-semibold text-slate-700">{policy.name}</span>.</p>
           </div>
           <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-50">
