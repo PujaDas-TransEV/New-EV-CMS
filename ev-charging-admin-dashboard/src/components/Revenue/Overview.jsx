@@ -1,6 +1,6 @@
 // src/pages/RevenueManagement.jsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   User, Settings, LogOut, Plus, ChevronDown, Building, Mail, Calendar, Clock,
   Shield, CheckCircle, AlertCircle, X, Layers, MapPin, Globe, Hash, FileText,
@@ -140,6 +140,8 @@ const InvoiceRow = ({ invoice, sessionId, fallbackData, onDownload, downloading 
 
 const RevenueManagement = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isCowMode = location.state?.fromCow === true;
   const { authenticatedRequest, logout, isAuthenticated, user } = useAuth();
 
   const [loading, setLoading] = useState(true);
@@ -192,15 +194,20 @@ const RevenueManagement = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadingMoreWallet, setLoadingMoreWallet] = useState(false);
 
-  const sidebarTabs = [
-    { id: 'overview', label: 'Overview', icon: BarChart, path: '/revenue/overview' },
-    { id: 'driver-tariffs', label: 'Customer Tariffs', icon: Users, path: '/revenue/customer-tariffs' },
-    { id: 'charger-tariffs', label: 'Charger Tariffs', icon: Zap, path: '/revenue/charger-tariffs' },
-    { id: 'aggregation-fee', label: 'Hub Tariffs', icon: Layers, path: '/revenue/hub-tariffs' },
-    { id: 'tax', label: 'Tax', icon: Percent, path: '/revenue/tax' },
-    { id: 'charger-on-wheels', label: 'Charger on Wheels', icon: Truck, path: '/revenue/charger-on-wheels' },
-    { id: 'settings', label: 'Settings', icon: Settings, path: '/revenue/settings' }
-  ];
+  const sidebarTabs = isCowMode
+    ? [
+        { id: 'overview', label: 'Overview', icon: BarChart, path: '/revenue/overview' },
+        { id: 'tax', label: 'Tax', icon: Percent, path: '/revenue/tax' },
+        { id: 'settings', label: 'Settings', icon: Settings, path: '/revenue/settings' }
+      ]
+    : [
+        { id: 'overview', label: 'Overview', icon: BarChart, path: '/revenue/overview' },
+        { id: 'driver-tariffs', label: 'Customer Tariffs', icon: Users, path: '/revenue/customer-tariffs' },
+        { id: 'charger-tariffs', label: 'Charger Tariffs', icon: Zap, path: '/revenue/charger-tariffs' },
+        { id: 'aggregation-fee', label: 'Hub Tariffs', icon: Layers, path: '/revenue/hub-tariffs' },
+        { id: 'tax', label: 'Tax', icon: Percent, path: '/revenue/tax' },
+        { id: 'settings', label: 'Settings', icon: Settings, path: '/revenue/settings' }
+      ];
 
   const periodOptions = [
     { value: 'all', label: 'All Time' },
@@ -955,7 +962,7 @@ const RevenueManagement = () => {
                   key={tab.id}
                   onClick={() => {
                     setActiveTab(tab.id);
-                    if (tab.id !== 'overview') navigate(tab.path);
+                    if (tab.id !== 'overview') navigate(tab.path, { state: { fromCow: isCowMode, fromCms: !isCowMode } });
                   }}
                   className={`px-4 py-3 text-sm font-medium border-b-2 transition-all duration-200 flex items-center gap-2 whitespace-nowrap ${
                     isActive ? 'border-green-600 text-green-700 bg-green-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'

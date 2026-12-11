@@ -9,30 +9,30 @@ import SignIn from './components/Authentication/SignIn';
 import ForgotPassword from './components/Authentication/ForgotPassword';
 
 // Main Pages
-import Dashboard from './components/Dashboard/Dashboard';
+import Dashboard from './components/cms/Dashboard/Dashboard';
 import Profile from './components/Profile/Profile';
 import Sidebar from './components/Sidebar/Sidebar';
-import ChargerSessions from './components/ChargerSessions/ChargerList';
+import ChargerSessions from './components/cms/ChargerSessions/ChargerList';
 
-import AddChargerForm from './components/ChargerSessions/AddChargerForm';
+import AddChargerForm from './components/cms/ChargerSessions/AddChargerForm';
 
 import Alerts from './components/Alerts';
 
 import Organization from './components/Organization/Organization';
-import ManageHub from './components/Hubs/Managehubs';
-import Addhub from './components/Hubs/Addhub';
-import HubwiseDetails from './components/Hubs/ViewHubwise';
+import ManageHub from './components/cms/Hubs/Managehubs';
+import Addhub from './components/cms/Hubs/Addhub';
+import HubwiseDetails from './components/cms/Hubs/ViewHubwise';
 import RevenueOverview from './components/Revenue/Overview';
 import HelpandSupportPage from './components/HelpAndSupport/Help';
 import PaymentIntegration from './components/PaymentIntegration/Payment';
-import ChargerDetails from './components/ChargerSessions/ChargerDetails';
-import ChargerSession from './components/ChargerSessions/Session';
-import Customers from './components/CustomerandVehicles/Customer';
+import ChargerDetails from './components/cms/ChargerSessions/ChargerDetails';
+import ChargerSession from './components/cms/ChargerSessions/Session';
+import Customers from './components/cms/CustomerandVehicles/Customer';
 
 // Customer Groups Pages
-import CustomerGroups from './components/CustomerandVehicles/CustomerGroup';
-import CustomerGroupDetail from './components/CustomerandVehicles/CustomerGroupDetailsPage';
-import AddCustomerGroup from './components/CustomerandVehicles/AddCustomerGroup';
+import CustomerGroups from './components/cms/CustomerandVehicles/CustomerGroup';
+import CustomerGroupDetail from './components/cms/CustomerandVehicles/CustomerGroupDetailsPage';
+import AddCustomerGroup from './components/cms/CustomerandVehicles/AddCustomerGroup';
 
 // Revenue Pages
 import CustomerTariff from './components/Revenue/CustomerTarrifDetails';
@@ -46,25 +46,28 @@ import AddHubTariff from './components/Revenue/AddHubTarriff';
 import ChargerTariff from './components/Revenue/Chargertarrifs';
 import AddChargerTariff from './components/Revenue/AddChargerTarrif';
 import AppWalletSettings from './components/AppManagement/Wallet';
-import SupportTicket from './components/Support/SupportTicket';
+import SupportTicket from './components/cms/Support/SupportTicket';
 import UserAccess from './components/UserAccess/UserAccess';
 import AddStaff from './components/UserAccess/AddStaffAccess';
 import ReportAnalytics from './components/ReportandAnalytics/Report';
-import Vehicles from './components/CustomerandVehicles/Vehicles';
-import ChargerOperations from './components/ChargerSessions/ChargerOperation';
-import CustomerAlerts from './components/CustomerandVehicles/CustomerAlerts';
-import ChargerOnWheels from './components/ChargerOnWheels/ChargerOnWheelsDrivers';
-import CowRevenueManagement from './components/ChargerOnWheels/CowRevenueManagement';
-import CowPairableChargers from './components/ChargerOnWheels/CowPairableChargers';
-import CowPairedChargers from './components/ChargerOnWheels/CowPairedChargers';
-import CowUnits from './components/ChargerOnWheels/CowUnits';
-import CowFixedUnits from './components/ChargerOnWheels/CowFixedUnits';
-import CowTelemetry from './components/ChargerOnWheels/CowTelemetry';
-import CowDutyPolicyPage from './components/ChargerOnWheels/CowDutyPolicyPage';
-import CowZones from './components/ChargerOnWheels/CowZones';
-import CowDriverApplications from './components/ChargerOnWheels/CowDriverApplications';
-import CowPricing from './components/ChargerOnWheels/CowPricing';
-import CowVehicles from './components/ChargerOnWheels/CowVehicles';
+import Vehicles from './components/cms/CustomerandVehicles/Vehicles';
+import ChargerOperations from './components/cms/ChargerSessions/ChargerOperation';
+import CustomerAlerts from './components/cms/CustomerandVehicles/CustomerAlerts';
+import ChargerOnWheels from './components/ChargerOnWheels/DriversPolicies/ChargerOnWheelsDrivers';
+import CowDashboard from './components/ChargerOnWheels/Dashboard/CowDashboard';
+import CowChargersSessions from './components/ChargerOnWheels/ChargersSessions/CowChargersSessions';
+import CowSessions from './components/ChargerOnWheels/ChargersSessions/CowSessions';
+import CowRevenueManagement from './components/ChargerOnWheels/ZonesPricing/CowRevenueManagement';
+import CowPairableChargers from './components/ChargerOnWheels/FleetSetup/CowPairableChargers';
+import CowPairedChargers from './components/ChargerOnWheels/FleetSetup/CowPairedChargers';
+import CowUnits from './components/ChargerOnWheels/UnitsTelemetry/CowUnits';
+import CowFixedUnits from './components/ChargerOnWheels/UnitsTelemetry/CowFixedUnits';
+import CowTelemetry from './components/ChargerOnWheels/UnitsTelemetry/CowTelemetry';
+import CowDutyPolicyPage from './components/ChargerOnWheels/DriversPolicies/CowDutyPolicyPage';
+import CowZones from './components/ChargerOnWheels/ZonesPricing/CowZones';
+import CowDriverApplications from './components/ChargerOnWheels/DriversPolicies/CowDriverApplications';
+import CowPricing from './components/ChargerOnWheels/ZonesPricing/CowPricing';
+import CowVehicles from './components/ChargerOnWheels/FleetSetup/CowVehicles';
 import './index.css';
 
 function App() {
@@ -88,6 +91,9 @@ function App() {
           {/* Charger Management */}
           <Route path="/charger-session" element={<ProtectedRoute><ChargerSessions /></ProtectedRoute>} />
           <Route path="/charger-on-wheels" element={<ProtectedRoute><ChargerOnWheels /></ProtectedRoute>} />
+          <Route path="/charger-on-wheels/dashboard" element={<ProtectedRoute><CowDashboard /></ProtectedRoute>} />
+          <Route path="/charger-on-wheels/chargers-sessions" element={<ProtectedRoute><CowChargersSessions /></ProtectedRoute>} />
+          <Route path="/charger-on-wheels/sessions" element={<ProtectedRoute><CowSessions /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/driver-applications" element={<ProtectedRoute><CowDriverApplications /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/zones" element={<ProtectedRoute><CowZones /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/vehicles" element={<ProtectedRoute><CowVehicles /></ProtectedRoute>} />

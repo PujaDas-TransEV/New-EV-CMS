@@ -1,6 +1,6 @@
 // src/components/Revenue/Tax.jsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   Settings,
@@ -84,6 +84,8 @@ const API_CONFIG = {
 
 const Tax = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isCowMode = location.state?.fromCow === true;
 
   const {
     authenticatedRequest,
@@ -150,44 +152,65 @@ const Tax = () => {
   const [formErrors, setFormErrors] = useState({});
 
   // Tabs configuration
-  const tabs = [
-    {
-      id: 'overview',
-      label: 'Overview',
-      icon: BarChart,
-      path: '/revenue/overview',
-    },
-    {
-      id: 'driver_tariffs',
-      label: 'Customer Tariffs',
-      icon: Users,
-      path: '/revenue/customer-tariffs',
-    },
-    {
-      id: 'charger_tariffs',
-      label: 'Charger Tariffs',
-      icon: Zap,
-      path: '/revenue/charger-tariffs',
-    },
-    {
-      id: 'hub_tariffs',
-      label: 'Hub Tariffs',
-      icon: Layers,
-      path: '/revenue/hub-tariffs',
-    },
-    {
-      id: 'tax',
-      label: 'Tax',
-      icon: IndianRupee,
-      path: '/revenue/tax',
-    },
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: Settings,
-      path: '/revenue/settings',
-    },
-  ];
+  const tabs = isCowMode
+    ? [
+        {
+          id: 'overview',
+          label: 'Overview',
+          icon: BarChart,
+          path: '/revenue/overview',
+        },
+        {
+          id: 'tax',
+          label: 'Tax',
+          icon: IndianRupee,
+          path: '/revenue/tax',
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          icon: Settings,
+          path: '/revenue/settings',
+        },
+      ]
+    : [
+        {
+          id: 'overview',
+          label: 'Overview',
+          icon: BarChart,
+          path: '/revenue/overview',
+        },
+        {
+          id: 'driver_tariffs',
+          label: 'Customer Tariffs',
+          icon: Users,
+          path: '/revenue/customer-tariffs',
+        },
+        {
+          id: 'charger_tariffs',
+          label: 'Charger Tariffs',
+          icon: Zap,
+          path: '/revenue/charger-tariffs',
+        },
+        {
+          id: 'hub_tariffs',
+          label: 'Hub Tariffs',
+          icon: Layers,
+          path: '/revenue/hub-tariffs',
+        },
+        {
+          id: 'tax',
+          label: 'Tax',
+          icon: IndianRupee,
+          path: '/revenue/tax',
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          icon: Settings,
+          path: '/revenue/settings',
+        },
+      ];
 
   // --------------------------------------------------
   // FETCH DATA
@@ -857,7 +880,7 @@ const Tax = () => {
   // --------------------------------------------------
 
   const handleCreateGST = () => {
-    navigate('/revenue/add-gst');
+    navigate('/revenue/add-gst', { state: { fromCow: isCowMode, fromCms: !isCowMode } });
   };
 
   const handleLogout = async () => {
@@ -882,7 +905,7 @@ const Tax = () => {
   ) => {
     if (tabId === 'tax') return;
 
-    navigate(path);
+    navigate(path, { state: { fromCow: isCowMode, fromCms: !isCowMode } });
   };
 
   const formatDate = (dateString) => {
@@ -1555,6 +1578,7 @@ const Tax = () => {
           )}
 
           {/* ASSIGNED HUBS */}
+          {!isCowMode && (
           <div className="border-t border-gray-200 pt-5">
 
             <div className="flex items-center justify-between mb-3">
@@ -1680,6 +1704,7 @@ const Tax = () => {
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
     );
