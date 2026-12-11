@@ -1,6 +1,6 @@
 // src/components/Revenue/Settings.jsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   Settings as SettingsIcon,
@@ -256,6 +256,8 @@ const API_CONFIG = {
 
 const Settings = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isCowMode = location.state?.fromCow === true;
   const { authenticatedRequest, logout, isRefreshing, isAuthenticated, user } = useAuth();
   
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -278,14 +280,20 @@ const Settings = () => {
   const blobUrlRef = useRef(null);
 
   // Tabs configuration - Hub Tariffs instead of Aggregation Fee
-  const tabs = [
-    { id: 'overview', label: 'Overview', icon: BarChart, path: '/revenue/overview' },
-    { id: 'driver_tariffs', label: 'Customer Tariffs', icon: Users, path: '/revenue/customer-tariffs' },
-    { id: 'charger_tariffs', label: 'Charger Tariffs', icon: Zap, path: '/revenue/charger-tariffs' },
-    { id: 'hub_tariffs', label: 'Hub Tariffs', icon: Layers, path: '/revenue/hub-tariffs' },
-    { id: 'tax', label: 'Tax', icon: IndianRupee, path: '/revenue/tax' },
-    { id: 'settings', label: 'Settings', icon: SettingsIcon, path: '/revenue/settings' }
-  ];
+  const tabs = isCowMode
+    ? [
+        { id: 'overview', label: 'Overview', icon: BarChart, path: '/revenue/overview' },
+        { id: 'tax', label: 'Tax', icon: IndianRupee, path: '/revenue/tax' },
+        { id: 'settings', label: 'Settings', icon: SettingsIcon, path: '/revenue/settings' }
+      ]
+    : [
+        { id: 'overview', label: 'Overview', icon: BarChart, path: '/revenue/overview' },
+        { id: 'driver_tariffs', label: 'Customer Tariffs', icon: Users, path: '/revenue/customer-tariffs' },
+        { id: 'charger_tariffs', label: 'Charger Tariffs', icon: Zap, path: '/revenue/charger-tariffs' },
+        { id: 'hub_tariffs', label: 'Hub Tariffs', icon: Layers, path: '/revenue/hub-tariffs' },
+        { id: 'tax', label: 'Tax', icon: IndianRupee, path: '/revenue/tax' },
+        { id: 'settings', label: 'Settings', icon: SettingsIcon, path: '/revenue/settings' }
+      ];
 
   // Fetch user info and settings
   useEffect(() => {
@@ -450,7 +458,7 @@ const Settings = () => {
 
   const handleTabClick = (tabId, path) => {
     setActiveTab(tabId);
-    navigate(path);
+    navigate(path, { state: { fromCow: isCowMode, fromCms: !isCowMode } });
   };
 
   // Open Invoice Settings Modal

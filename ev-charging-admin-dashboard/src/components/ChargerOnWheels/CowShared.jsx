@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { NavLink } from 'react-router-dom';
 import {
   Activity,
   BatteryCharging,
   ClipboardCheck,
-  CircleHelp,
   Link2,
   MapPinned,
   Truck,
@@ -50,79 +49,6 @@ export const cowDriverTabs = [
   { key: 'policy', label: 'Duty policies', path: '/charger-on-wheels/duty-policy', icon: Settings2 },
 ];
 
-const cowSetupSteps = [
-  {
-    title: 'Create a service zone',
-    description: 'Set the operating area and GST profile where CoW units can work.',
-    path: '/charger-on-wheels/zones',
-    action: 'Open zones',
-  },
-  {
-    title: 'Register a CoW charger',
-    description: 'In charger registration, set Usage Scope to CoW Only (or Any).',
-    path: '/add-charger',
-    action: 'Register charger',
-  },
-  {
-    title: 'Register a service vehicle',
-    description: 'Add the van that will carry and operate the mobile charger.',
-    path: '/charger-on-wheels/vehicles',
-    action: 'Add vehicle',
-  },
-  {
-    title: 'Create a CoW unit',
-    description: 'Pair one eligible charger with one active service vehicle.',
-    path: '/charger-on-wheels/units',
-    action: 'Create unit',
-  },
-  {
-    title: 'Set zone pricing and check readiness',
-    description: 'Create each channel’s zone-default sheet first; only then add customer-group overrides. Configure roaming policy and check readiness.',
-    path: '/charger-on-wheels/pricing',
-    action: 'Configure pricing',
-  },
-  {
-    title: 'Assign the unit to a zone',
-    description: 'After pricing is ready, choose Assign zone on the CoW unit and select an active zone.',
-    path: '/charger-on-wheels/units',
-    action: 'Assign unit',
-  },
-  {
-    title: 'Assign a driver (optional)',
-    description: 'Once the unit is active, open its details and assign an active CoW driver.',
-    path: '/charger-on-wheels/units',
-    action: 'Open CoW units',
-  },
-];
-
-function CowSetupGuideContent() {
-  return (
-    <div>
-      <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
-        <p className="text-sm leading-6 text-emerald-950">
-          Recommended setup: create the zone, register an eligible charger and service vehicle, pair them as a CoW unit, configure pricing and confirm readiness, then assign the unit to the active zone. A charger is never assigned directly to a zone.
-        </p>
-      </div>
-      <ol className="mt-5 space-y-3">
-        {cowSetupSteps.map((step, index) => {
-          return (
-            <li key={step.title} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-4">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">{index + 1}</span>
-              <div className="min-w-0 flex-1">
-                <h3 className="font-bold text-slate-900">{step.title}</h3>
-                <p className="mt-1 text-sm leading-5 text-slate-500">{step.description}</p>
-                <Link to={step.path} className="mt-2 inline-flex text-sm font-semibold text-emerald-800 hover:underline">
-                  {step.action} →
-                </Link>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
-}
-
 export const responseJson = async (response, fallback) => {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -155,7 +81,6 @@ export const formatCowDate = (value) => {
 
 export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs: pageTabs = [], action, children }) {
   const tabs = revenue ? revenueCowTabs : pageTabs;
-  const [setupGuideOpen, setSetupGuideOpen] = useState(false);
   return (
     <div className="flex min-h-screen bg-slate-50">
       <Sidebar />
@@ -169,19 +94,11 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
               <h1 className="mt-1 text-2xl font-bold text-slate-900">{title}</h1>
               <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSetupGuideOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={setupGuideOpen}
-                className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
-              >
-                <CircleHelp size={16} />
-                <span className="hidden sm:inline">Setup guide</span>
-              </button>
-              {action}
-            </div>
+            {action && (
+              <div className="flex shrink-0 items-center gap-2">
+                {action}
+              </div>
+            )}
           </div>
         </header>
         {tabs.length > 0 && (
@@ -209,15 +126,6 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
           </nav>
         )}
         <div className="mx-auto max-w-[1500px] p-5 sm:p-8">{children}</div>
-        {setupGuideOpen && (
-          <CowModal
-            title="How to set up Charger on Wheels"
-            onClose={() => setSetupGuideOpen(false)}
-            wide
-          >
-            <CowSetupGuideContent />
-          </CowModal>
-        )}
       </main>
     </div>
   );

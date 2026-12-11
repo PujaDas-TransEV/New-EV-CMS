@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   Settings,
@@ -73,6 +73,8 @@ const getItemCreatedDate = (item) => {
 // ============================================================================
 const ReportsAnalytics = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isCowMode = location.state?.fromCow === true;
   const { authenticatedRequest, logout, isRefreshing, isAuthenticated, user } = useAuth();
 
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -196,11 +198,16 @@ const ReportsAnalytics = () => {
     switch(type) {
       case 'chargers':
         items = data.chargers || data.data || data || [];
-        items = items.map(item => ({
-          ...item,
-          hub_name: getChargerLocationName(item),
-          charger_name: item.charger_name || item.name || 'Unnamed'
-        }));
+        items = items
+          .filter(item => {
+            const scope = (item.usage_scope || '').toUpperCase();
+            return isCowMode ? scope !== 'HUB_ONLY' : scope !== 'COW_ONLY';
+          })
+          .map(item => ({
+            ...item,
+            hub_name: getChargerLocationName(item),
+            charger_name: item.charger_name || item.name || 'Unnamed'
+          }));
         stats = {
           total: items.length,
           active: items.filter(c => c.status === 'active' || c.is_active || c.status === 'ACTIVE').length,
@@ -534,10 +541,11 @@ const ReportsAnalytics = () => {
   }, [isAuthenticated, navigate]);
 
   useEffect(() => {
-    // Refetch when the report type changes, keeping the current date filter
+    // Refetch when the report type or CMS/CoW mode changes, keeping the current date filter
+    setUsageScopeFilter('all');
     fetchData(selectedReportType, selectedDateStr);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedReportType]);
+  }, [selectedReportType, isCowMode]);
 
   const fetchUserInfo = async () => {
     try {
@@ -812,8 +820,8 @@ const ReportsAnalytics = () => {
                     className="px-3 py-2 text-sm bg-white border border-gray-200 text-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="all">All Scopes</option>
-                    <option value="HUB_ONLY">Hub Only</option>
-                    <option value="COW_ONLY">CoW Only</option>
+                    {!isCowMode && <option value="HUB_ONLY">Hub Only</option>}
+                    {isCowMode && <option value="COW_ONLY">CoW Only</option>}
                     <option value="ANY">Any</option>
                   </select>
                 )}
