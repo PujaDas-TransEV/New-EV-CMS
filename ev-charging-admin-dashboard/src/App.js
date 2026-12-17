@@ -65,7 +65,6 @@ import CowFixedUnits from './components/ChargerOnWheels/UnitsTelemetry/CowFixedU
 import CowTelemetry from './components/ChargerOnWheels/UnitsTelemetry/CowTelemetry';
 import CowDutyPolicyPage from './components/ChargerOnWheels/DriversPolicies/CowDutyPolicyPage';
 import CowZones from './components/ChargerOnWheels/ZonesPricing/CowZones';
-import CowDriverApplications from './components/ChargerOnWheels/DriversPolicies/CowDriverApplications';
 import CowPricing from './components/ChargerOnWheels/ZonesPricing/CowPricing';
 import CowVehicles from './components/ChargerOnWheels/FleetSetup/CowVehicles';
 import './index.css';
@@ -94,7 +93,6 @@ function App() {
           <Route path="/charger-on-wheels/dashboard" element={<ProtectedRoute><CowDashboard /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/chargers-sessions" element={<ProtectedRoute><CowChargersSessions /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/sessions" element={<ProtectedRoute><CowSessions /></ProtectedRoute>} />
-          <Route path="/charger-on-wheels/driver-applications" element={<ProtectedRoute><CowDriverApplications /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/zones" element={<ProtectedRoute><CowZones /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/vehicles" element={<ProtectedRoute><CowVehicles /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/units" element={<ProtectedRoute><CowUnits /></ProtectedRoute>} />

@@ -3,7 +3,6 @@ import { NavLink } from 'react-router-dom';
 import {
   Activity,
   BatteryCharging,
-  ClipboardCheck,
   Link2,
   MapPinned,
   Truck,
@@ -32,9 +31,9 @@ export const cowConfigurationTabs = [
 ];
 
 export const cowFleetTabs = [
+  { key: 'zones', label: 'Service zones', path: '/charger-on-wheels/zones', icon: MapPinned },
   { key: 'fleet', label: 'Service vehicles', path: '/charger-on-wheels/vehicles', icon: Truck },
-  { key: 'chargers', label: 'Pairable chargers', path: '/charger-on-wheels/pairable-chargers', icon: Zap },
-  { key: 'paired-chargers', label: 'Paired chargers', path: '/charger-on-wheels/paired-chargers', icon: Link2 },
+  { key: 'chargers', label: 'CoW chargers', path: '/charger-on-wheels/pairable-chargers', icon: Zap },
 ];
 
 export const cowUnitTabs = [
@@ -45,7 +44,6 @@ export const cowUnitTabs = [
 
 export const cowDriverTabs = [
   { key: 'drivers', label: 'Drivers', path: '/charger-on-wheels', icon: UsersRound },
-  { key: 'applications', label: 'Driver applications', path: '/charger-on-wheels/driver-applications', icon: ClipboardCheck },
   { key: 'policy', label: 'Duty policies', path: '/charger-on-wheels/duty-policy', icon: Settings2 },
 ];
 
@@ -195,6 +193,45 @@ export function CowModal({ title, subtitle, onClose, children, wide = false }) {
     </div>
   );
 }
+
+export const INDIAN_STATES = [
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+  'Andaman and Nicobar Islands',
+  'Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi (National Capital Territory of Delhi)',
+  'Jammu and Kashmir',
+  'Ladakh',
+  'Lakshadweep',
+  'Puducherry',
+];
 
 export const inputClass =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100';
