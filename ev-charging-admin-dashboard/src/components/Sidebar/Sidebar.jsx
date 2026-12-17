@@ -627,59 +627,45 @@ const COW_BOTTOM_MENU = [
 
 const COW_MENU = [
   {
-    name: "Zones & Pricing",
-    icon: FaMapMarkedAlt,
-    path: "/charger-on-wheels/zones",
-    paths: ["/charger-on-wheels/zones", "/charger-on-wheels/pricing"],
+    name: "Drivers & Policies",
+    icon: FaIdCard,
+    path: "/charger-on-wheels",
+    paths: [
+      "/charger-on-wheels",
+      "/charger-on-wheels/duty-policy",
+    ],
     children: [
-      { name: "Service Zones", path: "/charger-on-wheels/zones" },
-      { name: "CoW Pricing", path: "/charger-on-wheels/pricing" },
+      { name: "Drivers", path: "/charger-on-wheels" },
+      { name: "Duty Policies", path: "/charger-on-wheels/duty-policy" },
     ],
   },
   {
-    name: "Fleet Setup",
+    name: "CoW Fleet",
     icon: FaLayerGroup,
-    path: "/charger-on-wheels/vehicles",
+    path: "/charger-on-wheels/zones",
     paths: [
+      "/charger-on-wheels/zones",
       "/charger-on-wheels/vehicles",
       "/charger-on-wheels/pairable-chargers",
       "/charger-on-wheels/paired-chargers",
-    ],
-    children: [
-      { name: "Service Vehicles", path: "/charger-on-wheels/vehicles" },
-      { name: "Pairable Chargers", path: "/charger-on-wheels/pairable-chargers" },
-      { name: "Paired Chargers", path: "/charger-on-wheels/paired-chargers" },
-    ],
-  },
-  {
-    name: "Units & Telemetry",
-    icon: FaBatteryHalf,
-    path: "/charger-on-wheels/units",
-    paths: [
       "/charger-on-wheels/units",
       "/charger-on-wheels/fixed-spots",
       "/charger-on-wheels/telemetry",
     ],
     children: [
+      { name: "Service Zones", path: "/charger-on-wheels/zones" },
+      { name: "Service Vehicles", path: "/charger-on-wheels/vehicles" },
+      { name: "CoW Chargers", path: "/charger-on-wheels/pairable-chargers" },
       { name: "CoW Units", path: "/charger-on-wheels/units" },
       { name: "Fixed Spots", path: "/charger-on-wheels/fixed-spots" },
       { name: "Telemetry", path: "/charger-on-wheels/telemetry" },
     ],
   },
   {
-    name: "Drivers & Policies",
-    icon: FaIdCard,
-    path: "/charger-on-wheels",
-    paths: [
-      "/charger-on-wheels",
-      "/charger-on-wheels/driver-applications",
-      "/charger-on-wheels/duty-policy",
-    ],
-    children: [
-      { name: "Drivers", path: "/charger-on-wheels" },
-      { name: "Driver Applications", path: "/charger-on-wheels/driver-applications" },
-      { name: "Duty Policies", path: "/charger-on-wheels/duty-policy" },
-    ],
+    name: "CoW Pricing",
+    icon: FaWallet,
+    path: "/charger-on-wheels/pricing",
+    paths: ["/charger-on-wheels/pricing"],
   },
 ];
 
@@ -727,7 +713,10 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
     isCoWPath(location.pathname, location.state)
   );
   const [cowGroupOpen, setCowGroupOpen] = useState(() =>
-    COW_MENU.reduce((acc, g) => ({ ...acc, [g.name]: true }), {})
+    COW_MENU.reduce((acc, g) => ({
+      ...acc,
+      [g.name]: Boolean(g.paths?.some((p) => location.pathname === p)),
+    }), {})
   );
 
   // ------------------------- org fetch (CMS brand info) -------------------------
@@ -819,6 +808,12 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
     if (isCoWPath(location.pathname, location.state)) {
       setOpenProduct('cow');
       setCowExpanded(true);
+      setCowGroupOpen(
+        COW_MENU.reduce((acc, g) => ({
+          ...acc,
+          [g.name]: Boolean(g.paths?.some((p) => location.pathname === p)),
+        }), {})
+      );
     } else if (location.state?.fromCms === true) {
       setOpenProduct('cms');
     }
@@ -1066,8 +1061,37 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
 
               {COW_MENU.map((group) => {
                 const GIcon = group.icon;
-                const groupActive = group.paths?.some((p) => location.pathname === p);
-                const open = cowGroupOpen[group.name] ?? true;
+                const hasChildren = Array.isArray(group.children) && group.children.length > 0;
+                const groupActive = group.paths?.some((p) => location.pathname === p) || location.pathname === group.path;
+                const open = cowGroupOpen[group.name] ?? false;
+
+                if (!hasChildren) {
+                  return (
+                    <Link
+                      key={group.name}
+                      to={group.path}
+                      className={`group relative flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left transition-all duration-200 ${
+                        groupActive
+                          ? "bg-white/20 text-white border border-white/20 shadow-lg shadow-green-900/30"
+                          : "text-white/90 hover:bg-white/10 hover:text-white"
+                      } ${!isExpanded && "justify-center px-2"} hover:translate-x-1`}
+                    >
+                      {groupActive && (
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-yellow-400 rounded-r-full shadow-lg shadow-yellow-400/50" />
+                      )}
+                      <GIcon size={20} className="flex-shrink-0" />
+                      {isExpanded && (
+                        <span className="flex-1 text-sm font-medium whitespace-nowrap truncate">{group.name}</span>
+                      )}
+                      {!isExpanded && (
+                        <span className="pointer-events-none absolute left-20 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg border border-green-600/50 bg-green-800 px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-xl transition-all duration-200 delay-100 group-hover:opacity-100">
+                          {group.name}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                }
+
                 return (
                   <div key={group.name}>
                     <button

@@ -4,7 +4,6 @@ import { useAuth } from '../../Authentication/AuthContext';
 import {
   CPO_API,
   COW_API,
-  cowConfigurationTabs,
   CowError,
   CowModal,
   CowPageFrame,
@@ -69,9 +68,20 @@ export default function CowPricing({ revenue = false }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [sheetModal, setSheetModal] = useState(null);
+  const [publishModal, setPublishModal] = useState(null);
   const [sheetForm, setSheetForm] = useState({
     channel: 'FIXED',
     user_group_id: '',
+    effective_from: '',
+    price_type: 'energy',
+    price_per_unit: '',
+    transport_fee: '',
+    visit_fee: '',
+    slabs: [],
+    note: '',
+  });
+  const [publishForm, setPublishForm] = useState({
+    expected_version: 1,
     effective_from: '',
     price_type: 'energy',
     price_per_unit: '',
@@ -187,9 +197,12 @@ export default function CowPricing({ revenue = false }) {
     setAssignedUnitCounts(null);
     setUnitCountError('');
     try {
-      const sheetParams = new URLSearchParams({ limit: '100' });
+      const sheetParams = new URLSearchParams();
+      if (channelFilter) sheetParams.set('channel', channelFilter);
+      if (sheetStatusFilter) sheetParams.set('status', sheetStatusFilter);
+      const sheetQuery = sheetParams.toString();
       const [sheetsResponse, readinessResponse, policyResponse] = await Promise.all([
-        authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(zoneId)}/price-sheets?${sheetParams}`, { method: 'GET' }),
+        authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(zoneId)}/price-sheets${sheetQuery ? `?${sheetQuery}` : ''}`, { method: 'GET' }),
         authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(zoneId)}/pricing-readiness`, { method: 'GET' }),
         authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(zoneId)}/roaming-policy`, { method: 'GET' }),
       ]);
@@ -209,7 +222,7 @@ export default function CowPricing({ revenue = false }) {
     } finally {
       setLoading(false);
     }
-  }, [authenticatedRequest, loadAssignedUnitCounts]);
+  }, [authenticatedRequest, channelFilter, loadAssignedUnitCounts, sheetStatusFilter]);
 
   useEffect(() => {
     if (selectedZoneId) loadZonePricing(selectedZoneId);
@@ -332,13 +345,12 @@ export default function CowPricing({ revenue = false }) {
     }
   };
 
-  const publishVersion = async (sheet) => {
-    setPublishingSheetId(sheet.id);
+  const openPublishVersion = async (sheet) => {
     setError('');
     setNotice('');
     try {
       let sheetDetails = sheet;
-      if (!sheetDetails.current) {
+      if (!sheetDetails.current && !(sheetDetails.scheduled?.length)) {
         const detailResponse = await authenticatedRequest(
           `${COW_API}/price-sheets/${encodeURIComponent(sheet.id)}`,
           { method: 'GET' },
@@ -346,38 +358,91 @@ export default function CowPricing({ revenue = false }) {
         const detailBody = await responseJson(detailResponse, 'Could not load the current price sheet version.');
         sheetDetails = { ...sheet, ...readPayload(detailBody, ['price_sheet', 'sheet']) };
       }
-      const current = latestSheetPrice(sheetDetails);
-      if (!current || current.price_per_unit === undefined || current.price_per_unit === null || current.price_per_unit === '') {
-        throw new Error('This price sheet has no current price to publish.');
-      }
+      const latest = latestSheetPrice(sheetDetails) ?? {};
+      const nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      setPublishForm({
+        expected_version: Number(sheetDetails.version ?? sheet.version ?? 1),
+        effective_from: nowLocal,
+        price_type: sheetDetails.channel === 'ROAMING' ? 'energy' : (latest.price_type ?? 'energy'),
+        price_per_unit: latest.price_per_unit !== undefined && latest.price_per_unit !== null ? String(latest.price_per_unit) : '',
+        transport_fee: latest.transport_fee !== undefined && latest.transport_fee !== null ? String(latest.transport_fee) : '0',
+        visit_fee: latest.visit_fee !== undefined && latest.visit_fee !== null ? String(latest.visit_fee) : '0',
+        slabs: Array.isArray(latest.slabs)
+          ? latest.slabs.map((slab) => ({
+            from_km: String(slab.from_km ?? 0),
+            to_km: String(slab.to_km ?? ''),
+            minimum_charge: String(slab.minimum_charge ?? ''),
+          }))
+          : [],
+        note: latest.note ?? '',
+      });
+      setPublishModal(sheetDetails);
+    } catch (requestError) {
+      setError(requestError.message || 'Could not load the price sheet for publishing.');
+    }
+  };
 
-      const channel = sheetDetails.channel ?? sheet.channel;
-      const supportsRoamingFields = allowsRoamingZoneDefaultFields({ ...sheetDetails, channel });
-      const slabs = Array.isArray(current.slabs) ? current.slabs : [];
-      if (supportsRoamingFields && slabs.length === 0) {
-        throw new Error('This ROAMING sheet has no distance slabs. Add a slab starting at 0 km before publishing.');
+  const updatePublishSlab = (index, field, value) => {
+    setPublishForm((current) => ({
+      ...current,
+      slabs: current.slabs.map((slab, slabIndex) => (
+        slabIndex === index ? { ...slab, [field]: value } : slab
+      )),
+    }));
+  };
+
+  const addPublishSlab = () => {
+    setPublishForm((current) => ({
+      ...current,
+      slabs: [...current.slabs, { from_km: current.slabs.length === 0 ? '0' : '', to_km: '', minimum_charge: '' }],
+    }));
+  };
+
+  const removePublishSlab = (index) => {
+    setPublishForm((current) => ({
+      ...current,
+      slabs: current.slabs.filter((_, slabIndex) => slabIndex !== index),
+    }));
+  };
+
+  const submitPublishVersion = async (event) => {
+    event.preventDefault();
+    if (!publishModal) return;
+    setPublishingSheetId(publishModal.id);
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      if (!publishForm.effective_from) throw new Error('Select an effective-from date and time.');
+      if (publishForm.price_per_unit === '' && Number(publishForm.price_per_unit) !== 0) {
+        throw new Error('Enter the price per unit.');
       }
-      if (supportsRoamingFields && slabs.some((slab) => slab.to_km === undefined || slab.minimum_charge === undefined)) {
-        throw new Error('This price sheet has an incomplete distance slab and cannot be published.');
+      const supportsRoamingFields = allowsRoamingZoneDefaultFields(publishModal);
+      if (supportsRoamingFields && publishForm.slabs.length === 0) {
+        throw new Error('Add at least one distance slab. The first band must start at 0 km.');
+      }
+      if (supportsRoamingFields && publishForm.slabs.some((slab) => slab.from_km === '' || slab.to_km === '' || slab.minimum_charge === '')) {
+        throw new Error('Complete every distance slab or remove incomplete slabs.');
       }
 
       const payload = {
-        expected_version: Number(sheetDetails.version ?? sheet.version ?? 1),
-        effective_from: new Date().toISOString(),
-        price_type: channel === 'ROAMING' ? 'energy' : (current.price_type ?? 'energy'),
-        price_per_unit: Number(current.price_per_unit),
+        expected_version: Number(publishForm.expected_version),
+        effective_from: new Date(publishForm.effective_from).toISOString(),
+        price_type: publishModal.channel === 'ROAMING' ? 'energy' : publishForm.price_type,
+        price_per_unit: Number(publishForm.price_per_unit),
       };
       if (supportsRoamingFields) {
-        payload.slabs = slabs.map((slab, index) => ({
+        payload.slabs = publishForm.slabs.map((slab, index) => ({
           from_km: index === 0 ? 0 : Number(slab.from_km),
           to_km: Number(slab.to_km),
           minimum_charge: Number(slab.minimum_charge),
         }));
-        payload.transport_fee = Number(current.transport_fee ?? 0);
-        payload.visit_fee = Number(current.visit_fee ?? 0);
+        payload.transport_fee = Number(publishForm.transport_fee || 0);
+        payload.visit_fee = Number(publishForm.visit_fee || 0);
       }
-      if (current.note) payload.note = current.note;
-      const response = await authenticatedRequest(`${COW_API}/price-sheets/${encodeURIComponent(sheet.id)}/versions`, {
+      if (publishForm.note.trim()) payload.note = publishForm.note.trim();
+
+      const response = await authenticatedRequest(`${COW_API}/price-sheets/${encodeURIComponent(publishModal.id)}/versions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -386,18 +451,21 @@ export default function CowPricing({ revenue = false }) {
       setPublishedSheetIds((currentIds) => {
         const nextIds = new Set(currentIds);
         sheets.forEach((candidate) => {
-          if (candidate.channel === channel) nextIds.delete(candidate.id);
+          if (candidate.channel === publishModal.channel) nextIds.delete(candidate.id);
         });
-        nextIds.add(sheet.id);
+        nextIds.add(publishModal.id);
         return nextIds;
       });
-      setNotice('New immutable version published with the current price, effective immediately.');
+      const publishedTarget = publishModal;
+      setPublishModal(null);
+      setNotice('New immutable price version published successfully.');
       await loadZonePricing(selectedZoneId);
-      await loadSheetVersions(sheetDetails);
+      await loadSheetVersions(publishedTarget);
     } catch (requestError) {
       setError(requestError.message || 'Could not publish the price version.');
     } finally {
       setPublishingSheetId('');
+      setSaving(false);
     }
   };
 
@@ -503,10 +571,14 @@ export default function CowPricing({ revenue = false }) {
       });
       const body = await responseJson(response, 'Could not save the roaming policy.');
       const saved = readPayload(body, ['roaming_policy', 'policy']);
-      if (policyModal.scope === 'cpo') setCpoPolicy(saved);
-      else setZonePolicy(saved);
+      if (policyModal.scope === 'cpo') {
+        setCpoPolicy(saved);
+      }
       setPolicyModal(null);
       setNotice('Roaming policy saved successfully.');
+      if (selectedZoneId) {
+        await loadZonePricing(selectedZoneId);
+      }
     } catch (requestError) {
       setError(requestError.message || 'Could not save the roaming policy.');
     } finally {
@@ -559,6 +631,11 @@ export default function CowPricing({ revenue = false }) {
   };
 
   const selectedZone = zones.find((zone) => zone.id === selectedZoneId);
+  const resolveGroupName = (groupId) => {
+    if (!groupId) return 'All customers';
+    const match = customerGroups.find((group) => group.id === groupId);
+    return match?.name ? `${match.name}` : groupId;
+  };
   const isPublishedPriceVersion = (sheet) =>
     publishedSheetIds.has(sheet.id) ||
     Math.max(
@@ -640,7 +717,9 @@ export default function CowPricing({ revenue = false }) {
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-xl bg-slate-50 p-3">
               <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Scope</p>
-              <p className="mt-1 truncate text-sm font-semibold text-slate-800">{sheet.user_group_id || 'All customers'}</p>
+              <p className="mt-1 truncate text-sm font-semibold text-slate-800" title={sheet.user_group_id || 'All customers'}>
+                {resolveGroupName(sheet.user_group_id)}
+              </p>
             </div>
             <div className="rounded-xl bg-slate-50 p-3">
               <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{sheet.current ? 'Effective from' : 'Scheduled from'}</p>
@@ -652,17 +731,15 @@ export default function CowPricing({ revenue = false }) {
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-200" onClick={() => loadSheet(sheet)}>Details</button>
               <button type="button" className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100" onClick={() => loadSheetVersions(sheet)}>Versions</button>
-              {!published && (
-                <button
-                  type="button"
-                  disabled={publishingSheetId === sheet.id}
-                  title="Publish this sheet for the selected zone and channel"
-                  className="rounded-lg bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-200 disabled:opacity-50"
-                  onClick={() => publishVersion(sheet)}
-                >
-                  {publishingSheetId === sheet.id ? 'Publishing…' : 'Publish'}
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={publishingSheetId === sheet.id}
+                title="Publish or schedule a new immutable price version"
+                className="rounded-lg bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-200 disabled:opacity-50"
+                onClick={() => openPublishVersion(sheet)}
+              >
+                {publishingSheetId === sheet.id ? 'Publishing…' : 'New version'}
+              </button>
               {sheet.is_group_override && <button type="button" className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-700 transition hover:bg-teal-100" onClick={() => openStatus(sheet)}>Status</button>}
             </div>
           </div>
@@ -676,7 +753,7 @@ export default function CowPricing({ revenue = false }) {
       title="CoW pricing"
       subtitle="Manage zone price sheets, immutable versions, readiness, and roaming policies."
       activeKey="pricing"
-      tabs={cowConfigurationTabs}
+      tabs={[]}
       revenue={revenue}
       action={
         <button type="button" className={secondaryButtonClass} onClick={() => { loadZones(); if (selectedZoneId) loadZonePricing(selectedZoneId); loadCpoPolicy(); }}>
@@ -706,8 +783,16 @@ export default function CowPricing({ revenue = false }) {
             <div>
               <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-emerald-700"><Zap size={14} /> Pricing readiness</p>
               <h2 className="mt-1 text-lg font-bold text-slate-900">{selectedZone?.name || 'No zone selected'}</h2>
+              {readiness?.checked_at && (
+                <p className="mt-0.5 text-xs text-slate-500">Checked {formatCowDate(readiness.checked_at)}</p>
+              )}
             </div>
-            {readiness && <CowStatus value={readiness.fixed?.ready && readiness.roaming?.ready ? 'ACTIVE' : 'INACTIVE'} />}
+            {readiness && (
+              <div className="flex items-center gap-2">
+                {readiness.zone_status && <CowStatus value={readiness.zone_status} />}
+                <CowStatus value={readiness.fixed?.ready && readiness.roaming?.ready ? 'ACTIVE' : 'INACTIVE'} />
+              </div>
+            )}
           </div>
           {readiness ? (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -811,11 +896,13 @@ export default function CowPricing({ revenue = false }) {
       <section className="grid gap-4 lg:grid-cols-2">
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3"><div><h2 className="font-bold text-slate-900">CPO roaming policy</h2><p className="mt-1 text-sm text-slate-500">CPO-wide default roaming behavior.</p></div>{cpoPolicy?.status && <CowStatus value={cpoPolicy.status} />}</div>
-          {cpoPolicy ? <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+          {cpoPolicy ? <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
             <PolicyMetric label="No-show wait" value={`${cpoPolicy.no_show_wait_minutes ?? '—'} min`} />
             <PolicyMetric label="Arrival geofence" value={`${cpoPolicy.arrival_geofence_meters ?? '—'} m`} />
             <PolicyMetric label="Safety buffer" value={formatMoney(cpoPolicy.safety_buffer_amount)} />
             <PolicyMetric label="Effective scope" value={cpoPolicy.scope ?? 'CPO'} />
+            <PolicyMetric label="En-route cancel fee" value={cpoPolicy.en_route_cancel_charges_visit_fees ? 'Charges visit fee' : 'Waived'} />
+            <PolicyMetric label="No-show fee" value={cpoPolicy.no_show_charges_visit_fees ? 'Charges visit fee' : 'Waived'} />
           </div> : <p className="mt-4 text-sm text-slate-500">No CPO-wide policy has been configured.</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" className={primaryButtonClass} onClick={openCpoPolicy}>{cpoPolicy ? 'Update policy' : 'Create policy'}</button>
@@ -824,18 +911,22 @@ export default function CowPricing({ revenue = false }) {
         </article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3"><div><h2 className="font-bold text-slate-900">Zone roaming policy</h2><p className="mt-1 text-sm text-slate-500">Effective override for the selected zone.</p></div>{(zonePolicy?.override?.status ?? zonePolicy?.effective?.status) && <CowStatus value={zonePolicy.override?.status ?? zonePolicy.effective.status} />}</div>
-          {zonePolicy ? <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+          {zonePolicy ? <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
             <PolicyMetric label="Effective scope" value={zonePolicy.effective_scope ?? 'CPO'} />
-            <PolicyMetric label="Override" value={zonePolicy.override ? 'Configured' : 'Not configured'} />
+            <PolicyMetric label="Override" value={zonePolicy.override ? `v${zonePolicy.override.version ?? 1} (${zonePolicy.override.status ?? 'ACTIVE'})` : 'Not configured'} />
             <PolicyMetric label="No-show wait" value={`${(zonePolicy.effective?.no_show_wait_minutes ?? '—')} min`} />
             <PolicyMetric label="Arrival geofence" value={`${zonePolicy.effective?.arrival_geofence_meters ?? '—'} m`} />
+            <PolicyMetric label="En-route cancel fee" value={zonePolicy.effective?.en_route_cancel_charges_visit_fees ? 'Charges visit fee' : 'Waived'} />
+            <PolicyMetric label="No-show fee" value={zonePolicy.effective?.no_show_charges_visit_fees ? 'Charges visit fee' : 'Waived'} />
           </div> : <p className="mt-4 text-sm text-slate-500">No zone override policy is configured.</p>}
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className={primaryButtonClass} disabled={!selectedZoneId} onClick={openZonePolicy}>{zonePolicy ? 'Update override' : 'Create override'}</button>
-            {(zonePolicy?.override?.id ?? zonePolicy?.effective?.id) && <>
+            <button type="button" className={primaryButtonClass} disabled={!selectedZoneId} onClick={openZonePolicy}>{zonePolicy?.override ? 'Update override' : 'Create override'}</button>
+            {(zonePolicy?.override?.id ?? zonePolicy?.effective?.id) && (
               <button type="button" className={secondaryButtonClass} onClick={() => loadPolicyVersions(zonePolicy.override ?? zonePolicy.effective)}>Version history</button>
+            )}
+            {zonePolicy?.override?.id && (
               <button type="button" className={secondaryButtonClass} onClick={() => {
-                const policy = zonePolicy.override ?? zonePolicy.effective;
+                const policy = zonePolicy.override;
                 setZoneStatusForm({
                   expected_version: Number(policy?.version ?? 1),
                   status: policy?.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
@@ -843,7 +934,7 @@ export default function CowPricing({ revenue = false }) {
                 });
                 setPolicyModal({ scope: 'zone-status', policy });
               }}>Change status</button>
-            </>}
+            )}
           </div>
         </article>
       </section>
@@ -1021,6 +1112,150 @@ export default function CowPricing({ revenue = false }) {
       )}
       
             
+      {publishModal && (
+        <CowModal
+          title="Publish new immutable price version"
+          subtitle={`${publishModal.channel} · ${publishModal.is_group_override ? resolveGroupName(publishModal.user_group_id) : 'Zone default'}`}
+          onClose={() => !saving && setPublishModal(null)}
+          wide
+        >
+          <form onSubmit={submitPublishVersion} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-600">
+                Expected sheet version *
+                <input
+                  required
+                  type="number"
+                  min="1"
+                  value={publishForm.expected_version}
+                  onChange={(event) => setPublishForm((c) => ({ ...c, expected_version: event.target.value }))}
+                  className={`${inputClass} mt-1`}
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-600">
+                Effective from *
+                <input
+                  required
+                  type="datetime-local"
+                  value={publishForm.effective_from}
+                  onChange={(event) => setPublishForm((c) => ({ ...c, effective_from: event.target.value }))}
+                  className={`${inputClass} mt-1`}
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-600">
+                Price type *
+                <select
+                  required
+                  value={publishForm.price_type}
+                  onChange={(event) => setPublishForm((c) => ({ ...c, price_type: event.target.value }))}
+                  disabled={publishModal.channel === 'ROAMING'}
+                  className={`${inputClass} mt-1`}
+                >
+                  {publishModal.channel === 'ROAMING' ? (
+                    <option value="energy">Energy (per kWh)</option>
+                  ) : (
+                    <>
+                      <option value="energy">Energy</option>
+                      <option value="time">Time</option>
+                      <option value="distance">Distance</option>
+                    </>
+                  )}
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-slate-600">
+                Price per unit *
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={publishForm.price_per_unit}
+                  onChange={(event) => setPublishForm((c) => ({ ...c, price_per_unit: event.target.value }))}
+                  className={`${inputClass} mt-1`}
+                  placeholder="0.00"
+                />
+              </label>
+              {allowsRoamingZoneDefaultFields(publishModal) && (
+                <>
+                  <label className="text-xs font-semibold text-slate-600">
+                    Transport fee
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={publishForm.transport_fee}
+                      onChange={(event) => setPublishForm((c) => ({ ...c, transport_fee: event.target.value }))}
+                      className={`${inputClass} mt-1`}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-600">
+                    Visit fee
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={publishForm.visit_fee}
+                      onChange={(event) => setPublishForm((c) => ({ ...c, visit_fee: event.target.value }))}
+                      className={`${inputClass} mt-1`}
+                    />
+                  </label>
+                </>
+              )}
+              <label className="text-xs font-semibold text-slate-600 sm:col-span-2">
+                Note
+                <input
+                  type="text"
+                  value={publishForm.note}
+                  onChange={(event) => setPublishForm((c) => ({ ...c, note: event.target.value }))}
+                  className={`${inputClass} mt-1`}
+                  placeholder="Reason or summary for this price version"
+                />
+              </label>
+            </div>
+
+            {allowsRoamingZoneDefaultFields(publishModal) && (
+              <div className="rounded-2xl border border-slate-200">
+                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Distance slabs</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">The first band must start at 0 km.</p>
+                  </div>
+                  <button type="button" className={secondaryButtonClass} onClick={addPublishSlab}>+ Add slab</button>
+                </div>
+                {publishForm.slabs.length === 0 ? (
+                  <p className="p-5 text-center text-sm text-slate-500">Add at least one slab starting at 0 km.</p>
+                ) : (
+                  <div className="space-y-3 p-4">
+                    {publishForm.slabs.map((slab, index) => (
+                      <div key={index} className="grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+                        <label className="text-xs font-semibold text-slate-600">
+                          From km
+                          <input required type="number" min="0" step="0.01" value={index === 0 ? '0' : slab.from_km} readOnly={index === 0} onChange={(event) => updatePublishSlab(index, 'from_km', event.target.value)} className={`${inputClass} mt-1`} />
+                        </label>
+                        <label className="text-xs font-semibold text-slate-600">
+                          To km
+                          <input required type="number" min="0" step="0.01" value={slab.to_km} onChange={(event) => updatePublishSlab(index, 'to_km', event.target.value)} className={`${inputClass} mt-1`} />
+                        </label>
+                        <label className="text-xs font-semibold text-slate-600">
+                          Minimum charge
+                          <input required type="number" min="0" step="0.01" value={slab.minimum_charge} onChange={(event) => updatePublishSlab(index, 'minimum_charge', event.target.value)} className={`${inputClass} mt-1`} />
+                        </label>
+                        <button type="button" onClick={() => removePublishSlab(index)} className="mt-5 h-10 rounded-xl px-3 text-sm font-semibold text-red-600 hover:bg-red-50">Remove</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button type="button" className={secondaryButtonClass} onClick={() => setPublishModal(null)} disabled={saving}>Cancel</button>
+              <button type="submit" className={primaryButtonClass} disabled={saving}>{saving ? 'Publishing…' : 'Publish version'}</button>
+            </div>
+          </form>
+        </CowModal>
+      )}
+
       {statusModal && (
         <CowModal title="Set customer-group price sheet status" onClose={() => setStatusModal(null)}>
           <form onSubmit={saveStatus} className="space-y-4">
@@ -1065,21 +1300,33 @@ export default function CowPricing({ revenue = false }) {
             <PolicyMetric label="Channel" value={detail.channel ?? '—'} />
             <PolicyMetric label="Status" value={detail.status ?? '—'} />
             <PolicyMetric label="Scope" value={detail.is_group_override ? 'Customer-group override' : 'Zone default'} />
-            <PolicyMetric label="User group" value={detail.user_group_id ?? 'All customers'} />
+            <PolicyMetric label="User group" value={resolveGroupName(detail.user_group_id)} />
             <PolicyMetric label="Sheet version" value={detail.version ?? '—'} />
             <PolicyMetric label="Latest price version" value={detail.latest_price_version ?? '—'} />
           </div>
           {detail.current && (
             <div className="mt-4 rounded-2xl border border-slate-200 p-4">
-              <h3 className="font-bold text-slate-900">Current price</h3>
+              <h3 className="font-bold text-slate-900">Current price (v{detail.current.price_version ?? '—'})</h3>
               <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
                 <PolicyMetric label="Effective from" value={formatCowDate(detail.current.effective_from)} />
                 <PolicyMetric label="Price type" value={detail.current.price_type ?? '—'} />
                 <PolicyMetric label="Price per unit" value={formatMoney(detail.current.price_per_unit)} />
                 <PolicyMetric label="Transport fee" value={formatMoney(detail.current.transport_fee)} />
                 <PolicyMetric label="Visit fee" value={formatMoney(detail.current.visit_fee)} />
-                <PolicyMetric label="Currency" value={detail.current.currency ?? '—'} />
+                <PolicyMetric label="Note" value={detail.current.note || '—'} />
               </div>
+              {detail.current.slabs?.length > 0 && (
+                <div className="mt-3 rounded-xl bg-slate-50 p-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Distance slabs</p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {detail.current.slabs.map((slab, idx) => (
+                      <div key={idx} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                        <span className="font-semibold">{slab.from_km} – {slab.to_km} km:</span> min {formatMoney(slab.minimum_charge)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {detail.scheduled?.length > 0 && <div className="mt-4"><h3 className="mb-2 font-bold text-slate-900">Scheduled prices</h3>{detail.scheduled.map((item) => <div key={item.price_version} className="mb-2 rounded-xl border border-slate-200 p-3 text-sm"><strong>v{item.price_version}</strong> · {formatCowDate(item.effective_from)} · {formatMoney(item.price_per_unit)}</div>)}</div>}
@@ -1098,7 +1345,15 @@ export default function CowPricing({ revenue = false }) {
                 <PolicyMetric label="Visit fee" value={formatMoney(version.visit_fee)} />
                 <PolicyMetric label="Note" value={version.note || '—'} />
               </div>
-              {version.slabs?.length > 0 && <p className="mt-3 text-xs text-slate-500">{version.slabs.length} distance slab{version.slabs.length === 1 ? '' : 's'}</p>}
+              {version.slabs?.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {version.slabs.map((slab, slabIdx) => (
+                    <span key={slabIdx} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                      {slab.from_km}–{slab.to_km} km: min {formatMoney(slab.minimum_charge)}
+                    </span>
+                  ))}
+                </div>
+              )}
             </article>
           ))}</div>}
           {sheetVersions.nextCursor && <div className="mt-4 flex justify-end"><button type="button" className={secondaryButtonClass} onClick={() => loadSheetVersions(sheetVersions.sheet, sheetVersions.nextCursor)}>Load more</button></div>}
@@ -1113,6 +1368,8 @@ export default function CowPricing({ revenue = false }) {
                 <PolicyMetric label="No-show wait" value={`${version.no_show_wait_minutes ?? '—'} min`} />
                 <PolicyMetric label="Arrival geofence" value={`${version.arrival_geofence_meters ?? '—'} m`} />
                 <PolicyMetric label="Safety buffer" value={formatMoney(version.safety_buffer_amount)} />
+                <PolicyMetric label="En-route cancel fee" value={version.en_route_cancel_charges_visit_fees ? 'Charges visit fee' : 'Waived'} />
+                <PolicyMetric label="No-show fee" value={version.no_show_charges_visit_fees ? 'Charges visit fee' : 'Waived'} />
               </div>
               <p className="mt-3 text-xs text-slate-500">{formatCowDate(version.changed_at)}{version.status_reason ? ` · ${version.status_reason}` : ''}</p>
             </article>

@@ -50,6 +50,8 @@ export default function CowUnits() {
   const [details, setDetails] = useState(null);
   const [currentDriverAssignment, setCurrentDriverAssignment] = useState(null);
   const [assignDriverOpen, setAssignDriverOpen] = useState(false);
+  const [unassignDriverOpen, setUnassignDriverOpen] = useState(false);
+  const [unassignReason, setUnassignReason] = useState('');
   const [availableDrivers, setAvailableDrivers] = useState([]);
   const [driverCursor, setDriverCursor] = useState(null);
   const [selectedDriverId, setSelectedDriverId] = useState('');
@@ -342,18 +344,36 @@ export default function CowUnits() {
     }
   };
 
-  const unassignDriver = async () => {
+  const openUnassignDriverModal = () => {
     if (!details || !currentDriverAssignment?.id) return;
-    if (!window.confirm(`Unassign ${currentDriverAssignment.driver?.full_name ?? 'this driver'} from ${details.code}?`)) return;
+    setUnassignReason('');
+    setError('');
+    setUnassignDriverOpen(true);
+  };
+
+  const unassignDriver = async (event) => {
+    event.preventDefault();
+    if (!details || !currentDriverAssignment?.id) return;
+    const trimmedReason = unassignReason.trim();
+    const reasonBytes = new TextEncoder().encode(trimmedReason).length;
+    if (reasonBytes < 3 || reasonBytes > 1000) {
+      setError('Enter a reason between 3 and 1000 UTF-8 bytes.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
       const response = await authenticatedRequest(`${COW_API}/units/${encodeURIComponent(details.id)}/driver/unassign`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ assignment_id: currentDriverAssignment.id }),
+        body: JSON.stringify({
+          assignment_id: currentDriverAssignment.id,
+          reason: trimmedReason,
+        }),
       });
       await responseJson(response, 'Could not unassign driver from unit.');
+      setUnassignDriverOpen(false);
+      setUnassignReason('');
       setCurrentDriverAssignment(null);
       await loadDetails(details);
       await loadUnits();
@@ -598,7 +618,7 @@ export default function CowUnits() {
                 <button type="button" onClick={() => loadDriverHistory(details)} className={secondaryButtonClass}><Clock3 size={15} /> Assignment history</button>
                 {currentDriverAssignment ? (
                   <>
-                    <button type="button" onClick={unassignDriver} disabled={saving} className="rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Unassign</button>
+                    <button type="button" onClick={openUnassignDriverModal} disabled={saving} className="rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Unassign</button>
                   </>
                 ) : (
                   <button type="button" onClick={openAssignDriver} disabled={saving || details.status !== 'ACTIVE'} className={primaryButtonClass}>
@@ -640,6 +660,48 @@ export default function CowUnits() {
           </div>
         </form>
       </CowModal>}
+
+      {unassignDriverOpen && details && currentDriverAssignment && (
+        <CowModal
+          title={`Unassign driver from ${details.code}`}
+          subtitle={`Driver: ${currentDriverAssignment.driver?.full_name ?? 'Current driver'}`}
+          onClose={() => !saving && setUnassignDriverOpen(false)}
+        >
+          <form onSubmit={unassignDriver} className="space-y-4">
+            <label className="block text-xs font-semibold text-slate-600">
+              Reason (3–1000 bytes, required)
+              <textarea
+                required
+                minLength={3}
+                maxLength={1000}
+                rows={3}
+                placeholder="e.g. Shift handover, vehicle maintenance, or driver reassignment"
+                value={unassignReason}
+                onChange={(event) => setUnassignReason(event.target.value)}
+                className={`${inputClass} mt-1`}
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                onClick={() => setUnassignDriverOpen(false)}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving || new TextEncoder().encode(unassignReason.trim()).length < 3}
+                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {saving && <Loader2 size={15} className="animate-spin" />}
+                {saving ? 'Unassigning…' : 'Confirm unassign'}
+              </button>
+            </div>
+          </form>
+        </CowModal>
+      )}
 
       {driverHistory && <CowModal title={`${driverHistory.unit.code} — driver assignment history`} onClose={() => setDriverHistory(null)} wide>
         <div className="space-y-3">
