@@ -67,6 +67,7 @@ import CowDutyPolicyPage from './components/ChargerOnWheels/DriversPolicies/CowD
 import CowZones from './components/ChargerOnWheels/ZonesPricing/CowZones';
 import CowPricing from './components/ChargerOnWheels/ZonesPricing/CowPricing';
 import CowVehicles from './components/ChargerOnWheels/FleetSetup/CowVehicles';
+import CowRoamingBookings from './components/ChargerOnWheels/Roaming/CowRoamingBookings';
 import './index.css';
 
 function App() {
@@ -102,6 +103,7 @@ function App() {
           <Route path="/charger-on-wheels/paired-chargers" element={<ProtectedRoute><CowPairedChargers /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/pricing" element={<ProtectedRoute><CowPricing /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/duty-policy" element={<ProtectedRoute><CowDutyPolicyPage /></ProtectedRoute>} />
+          <Route path="/charger-on-wheels/roaming-bookings" element={<ProtectedRoute><CowRoamingBookings /></ProtectedRoute>} />
           <Route path="/add-charger" element={<ProtectedRoute><AddChargerForm /></ProtectedRoute>} />
           <Route path="/charger-details/:chargerId" element={<ProtectedRoute><ChargerDetails /></ProtectedRoute>} />
           <Route path="/sessions" element={<ProtectedRoute><ChargerSession /></ProtectedRoute>} />
