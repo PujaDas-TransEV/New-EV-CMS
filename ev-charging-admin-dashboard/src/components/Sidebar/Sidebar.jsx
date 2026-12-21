@@ -567,8 +567,7 @@ import {
   FaArrowRight, FaArrowLeft, FaHome, FaChargingStation, FaWallet, FaUsers,
   FaBell, FaChartBar, FaMobileAlt, FaUserCircle, FaSignOutAlt, FaSun, FaMoon,
   FaHeadset, FaTicketAlt, FaUserShield, FaExclamationTriangle, FaTruck,
-  FaChevronDown, FaChevronRight, FaBoxOpen, FaLayerGroup, FaMapMarkedAlt,
-  FaBatteryHalf, FaIdCard,
+  FaChevronDown, FaChevronRight, FaBoxOpen, FaLayerGroup, FaIdCard,
 } from "react-icons/fa";
 import { MdElectricBolt } from "react-icons/md";
 
@@ -662,6 +661,12 @@ const COW_MENU = [
     ],
   },
   {
+    name: "Bookings",
+    icon: FaTruck,
+    path: "/charger-on-wheels/roaming-bookings",
+    paths: ["/charger-on-wheels/roaming-bookings"],
+  },
+  {
     name: "CoW Pricing",
     icon: FaWallet,
     path: "/charger-on-wheels/pricing",
@@ -699,7 +704,6 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
   const userRole = user?.role || '';
 
   const [orgData, setOrgData] = useState(cachedOrgData);
-  const [orgLoading, setOrgLoading] = useState(!cachedOrgData);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
@@ -708,9 +712,6 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
 
   const [openProduct, setOpenProduct] = useState(
     isCoWPath(location.pathname, location.state) ? 'cow' : 'cms'
-  );
-  const [cowExpanded, setCowExpanded] = useState(
-    isCoWPath(location.pathname, location.state)
   );
   const [cowGroupOpen, setCowGroupOpen] = useState(() =>
     COW_MENU.reduce((acc, g) => ({
@@ -721,19 +722,18 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
 
   // ------------------------- org fetch (CMS brand info) -------------------------
   useEffect(() => {
-    if (!isAuthenticated) { setOrgLoading(false); return undefined; }
-    if (cachedOrgData) { setOrgData(cachedOrgData); setOrgLoading(false); return undefined; }
+    if (!isAuthenticated) { return undefined; }
+    if (cachedOrgData) { setOrgData(cachedOrgData); return undefined; }
 
     if (orgFetchPromise) {
       let cancelled = false;
       orgFetchPromise
-        .then((d) => { if (!cancelled && d) setOrgData(d); if (!cancelled) setOrgLoading(false); })
-        .catch(() => { if (!cancelled) setOrgLoading(false); });
+        .then((d) => { if (!cancelled && d) setOrgData(d); })
+        .catch(() => {});
       return () => { cancelled = true; };
     }
 
     let cancelled = false;
-    setOrgLoading(true);
     orgFetchPromise = authenticatedRequest(API_CONFIG.ORGANIZATION_API, { method: 'GET' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -742,7 +742,7 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
         return d;
       })
       .catch(() => { if (!cancelled) setOrgData({ business_name: 'TransEV' }); return null; })
-      .finally(() => { orgFetchPromise = null; if (!cancelled) setOrgLoading(false); });
+      .finally(() => { orgFetchPromise = null; });
 
     return () => { cancelled = true; };
   }, [isAuthenticated, authenticatedRequest]);
@@ -807,7 +807,6 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
     if (cowEntitlement !== 'enabled') return;
     if (isCoWPath(location.pathname, location.state)) {
       setOpenProduct('cow');
-      setCowExpanded(true);
       setCowGroupOpen(
         COW_MENU.reduce((acc, g) => ({
           ...acc,
@@ -838,17 +837,17 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
     }
   };
 
-  const handleCancelLogout = () => {
+  const handleCancelLogout = useCallback(() => {
     if (isLoggingOut) return;
     setShowLogoutConfirm(false);
-  };
+  }, [isLoggingOut]);
 
   useEffect(() => {
     if (!showLogoutConfirm) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') handleCancelLogout(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showLogoutConfirm]);
+  }, [showLogoutConfirm, handleCancelLogout]);
 
   const getOrgName = () => orgData?.business_name || 'TransEV';
   const isDark = isDarkMode;

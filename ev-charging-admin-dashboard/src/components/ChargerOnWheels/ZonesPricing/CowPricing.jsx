@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Clock3, IndianRupee, Layers3, RefreshCw, Zap } from 'lucide-react';
+import { CheckCircle2, Clock3, IndianRupee, Layers3, RefreshCw, ShieldCheck, SlidersHorizontal, Zap } from 'lucide-react';
 import { useAuth } from '../../Authentication/AuthContext';
 import {
   CPO_API,
@@ -30,6 +30,37 @@ const PolicyMetric = ({ label, value }) => (
     <p className="mt-1 font-semibold text-slate-800">{value}</p>
   </div>
 );
+const ROAMING_SETTING_FIELDS = [
+  { key: 'loss_percent', label: 'Loss percent (%)', type: 'text', placeholder: 'e.g. 5.0' },
+  { key: 'spare_floor_wh', label: 'Spare floor (Wh)', type: 'number', placeholder: 'e.g. 10000' },
+  { key: 'minimum_charge_check', label: 'Minimum charge check', type: 'boolean' },
+  { key: 'minimum_charge_margin_percent', label: 'Min charge margin (%)', type: 'text', placeholder: 'e.g. 10.0' },
+  { key: 'offer_seconds', label: 'Offer timeout (sec)', type: 'number', placeholder: 'e.g. 120' },
+  { key: 'gps_interval_seconds', label: 'GPS interval (sec)', type: 'number', placeholder: 'e.g. 15' },
+  { key: 'gps_stale_seconds', label: 'GPS stale threshold (sec)', type: 'number', placeholder: 'e.g. 120' },
+  { key: 'shift_start_battery_percent', label: 'Shift start battery (%)', type: 'number', placeholder: 'e.g. 20' },
+  { key: 'same_answer_seconds', label: 'Same answer window (sec)', type: 'number', placeholder: 'e.g. 30' },
+  { key: 'customer_lookups', label: 'Customer lookup limit', type: 'number', placeholder: 'e.g. 10' },
+  { key: 'customer_lookup_window_minutes', label: 'Lookup window (min)', type: 'number', placeholder: 'e.g. 60' },
+  { key: 'multi_offer_max_vans', label: 'Multi-offer max vans', type: 'number', placeholder: 'e.g. 3' },
+];
+
+const blankSettingsForm = () => ({
+  expected_version: '',
+  loss_percent: '',
+  spare_floor_wh: '',
+  minimum_charge_check: '',
+  minimum_charge_margin_percent: '',
+  offer_seconds: '',
+  gps_interval_seconds: '',
+  gps_stale_seconds: '',
+  shift_start_battery_percent: '',
+  same_answer_seconds: '',
+  customer_lookups: '',
+  customer_lookup_window_minutes: '',
+  multi_offer_max_vans: '',
+});
+
 const formatMoney = (value) => {
   if (value === null || value === undefined || value === '') return '—';
   const number = Number(value);
@@ -114,6 +145,12 @@ export default function CowPricing({ revenue = false }) {
   const [detail, setDetail] = useState(null);
   const [sheetVersions, setSheetVersions] = useState(null);
   const [policyVersions, setPolicyVersions] = useState(null);
+  const [activePricingTab, setActivePricingTab] = useState('price-sheets');
+  const [cpoSettingsView, setCpoSettingsView] = useState(null);
+  const [zoneSettingsView, setZoneSettingsView] = useState(null);
+  const [settingsModal, setSettingsModal] = useState(null);
+  const [settingsForm, setSettingsForm] = useState(blankSettingsForm);
+  const [settingsVersions, setSettingsVersions] = useState(null);
 
   const loadZones = useCallback(async () => {
     setLoading(true);
@@ -172,12 +209,23 @@ export default function CowPricing({ revenue = false }) {
 
   const loadCpoPolicy = useCallback(async () => {
     try {
-      const response = await authenticatedRequest(`${COW_API}/roaming-policy`, { method: 'GET' });
-      const body = await responseJson(response, 'Could not load the CPO roaming policy.');
-      setCpoPolicy(readPayload(body, ['roaming_policy', 'policy']));
+      const [policyRes, settingsRes] = await Promise.all([
+        authenticatedRequest(`${COW_API}/roaming-policy`, { method: 'GET' }),
+        authenticatedRequest(`${COW_API}/roaming-settings`, { method: 'GET' }),
+      ]);
+      try {
+        const body = await responseJson(policyRes, 'Could not load the CPO roaming policy.');
+        setCpoPolicy(readPayload(body, ['roaming_policy', 'policy']));
+      } catch (policyErr) {
+        if (String(policyErr.message || '').toLowerCase().includes('not found')) setCpoPolicy(null);
+        else setError(policyErr.message || 'Could not load the CPO roaming policy.');
+      }
+      if (settingsRes.ok) {
+        const sBody = await settingsRes.json();
+        setCpoSettingsView(sBody?.data ?? sBody);
+      }
     } catch (requestError) {
-      if (String(requestError.message || '').toLowerCase().includes('not found')) setCpoPolicy(null);
-      else setError(requestError.message || 'Could not load the CPO roaming policy.');
+      setError(requestError.message || 'Could not load the CPO roaming policy.');
     }
   }, [authenticatedRequest]);
 
@@ -194,6 +242,7 @@ export default function CowPricing({ revenue = false }) {
     setSheets([]);
     setReadiness(null);
     setZonePolicy(null);
+    setZoneSettingsView(null);
     setAssignedUnitCounts(null);
     setUnitCountError('');
     try {
@@ -201,10 +250,11 @@ export default function CowPricing({ revenue = false }) {
       if (channelFilter) sheetParams.set('channel', channelFilter);
       if (sheetStatusFilter) sheetParams.set('status', sheetStatusFilter);
       const sheetQuery = sheetParams.toString();
-      const [sheetsResponse, readinessResponse, policyResponse] = await Promise.all([
+      const [sheetsResponse, readinessResponse, policyResponse, zoneSettingsResponse] = await Promise.all([
         authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(zoneId)}/price-sheets${sheetQuery ? `?${sheetQuery}` : ''}`, { method: 'GET' }),
         authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(zoneId)}/pricing-readiness`, { method: 'GET' }),
         authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(zoneId)}/roaming-policy`, { method: 'GET' }),
+        authenticatedRequest(`${COW_API}/zones/${encodeURIComponent(zoneId)}/roaming-settings`, { method: 'GET' }),
       ]);
       const sheetsBody = await responseJson(sheetsResponse, 'Could not load zone price sheets.');
       setSheets(responseItems(sheetsBody));
@@ -217,6 +267,10 @@ export default function CowPricing({ revenue = false }) {
       }
       const policyBody = await responseJson(policyResponse, 'Could not load the zone roaming policy.');
       setZonePolicy(policyBody?.data ?? policyBody);
+      if (zoneSettingsResponse.ok) {
+        const zsBody = await zoneSettingsResponse.json();
+        setZoneSettingsView(zsBody?.data ?? zsBody);
+      }
     } catch (requestError) {
       setError(requestError.message || 'Could not load zone pricing.');
     } finally {
@@ -630,6 +684,99 @@ export default function CowPricing({ revenue = false }) {
     }
   };
 
+  const openRoamingSettingsModal = (scope) => {
+    const view = scope === 'cpo' ? cpoSettingsView : zoneSettingsView;
+    const row = scope === 'cpo' ? view?.cpo_default : view?.override;
+    const next = blankSettingsForm();
+    if (row?.version != null) next.expected_version = String(row.version);
+    ROAMING_SETTING_FIELDS.forEach(({ key, type }) => {
+      const val = row?.[key];
+      if (val === null || val === undefined) {
+        next[key] = '';
+      } else if (type === 'boolean') {
+        next[key] = val ? 'true' : 'false';
+      } else {
+        next[key] = String(val);
+      }
+    });
+    setSettingsForm(next);
+    setSettingsModal({ scope, row, effective: view?.effective ?? {} });
+  };
+
+  const saveRoamingSettings = async (event) => {
+    event.preventDefault();
+    if (!settingsModal) return;
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const payload = {};
+      if (settingsModal.row?.version != null && settingsForm.expected_version !== '') {
+        payload.expected_version = Number(settingsForm.expected_version);
+      }
+      ROAMING_SETTING_FIELDS.forEach(({ key, type }) => {
+        const raw = settingsForm[key];
+        if (raw === '' || raw === null || raw === undefined) {
+          payload[key] = null;
+        } else if (type === 'boolean') {
+          payload[key] = raw === 'true';
+        } else if (type === 'number') {
+          payload[key] = Number(raw);
+        } else {
+          payload[key] = String(raw).trim();
+        }
+      });
+
+      const url = settingsModal.scope === 'cpo'
+        ? `${COW_API}/roaming-settings`
+        : `${COW_API}/zones/${encodeURIComponent(selectedZoneId)}/roaming-settings`;
+
+      const response = await authenticatedRequest(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body = await responseJson(response, 'Could not save roaming settings.');
+      const savedView = body?.data ?? body;
+      if (settingsModal.scope === 'cpo') {
+        setCpoSettingsView(savedView);
+        if (selectedZoneId) await loadZonePricing(selectedZoneId);
+      } else {
+        setZoneSettingsView(savedView);
+      }
+      setSettingsModal(null);
+      setNotice(`${settingsModal.scope === 'cpo' ? 'CPO-wide' : 'Zone'} roaming settings saved successfully.`);
+    } catch (requestError) {
+      setError(requestError.message || 'Could not save roaming settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const loadSettingsVersions = async (settingsId, title, cursor = '') => {
+    if (!settingsId) return;
+    setError('');
+    try {
+      const params = new URLSearchParams({ limit: '25' });
+      if (cursor) params.set('cursor', cursor);
+      const response = await authenticatedRequest(
+        `${COW_API}/roaming-settings/${encodeURIComponent(settingsId)}/versions?${params}`,
+        { method: 'GET' },
+      );
+      const body = await responseJson(response, 'Could not load roaming settings version history.');
+      setSettingsVersions((current) => ({
+        settingsId,
+        title,
+        items: cursor && current?.settingsId === settingsId
+          ? [...current.items, ...responseItems(body)]
+          : responseItems(body),
+        nextCursor: body?.next_cursor ?? body?.data?.next_cursor ?? null,
+      }));
+    } catch (requestError) {
+      setError(requestError.message || 'Could not load roaming settings version history.');
+    }
+  };
+
   const selectedZone = zones.find((zone) => zone.id === selectedZoneId);
   const resolveGroupName = (groupId) => {
     if (!groupId) return 'All customers';
@@ -825,6 +972,56 @@ export default function CowPricing({ revenue = false }) {
         </section>
       </div>
 
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm">
+        <div className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setActivePricingTab('price-sheets')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              activePricingTab === 'price-sheets'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <IndianRupee size={15} className={activePricingTab === 'price-sheets' ? 'text-emerald-600' : 'text-slate-400'} />
+            Zone price sheets
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+              {visibleSheets.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePricingTab('roaming-policies')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              activePricingTab === 'roaming-policies'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <ShieldCheck size={15} className={activePricingTab === 'roaming-policies' ? 'text-emerald-600' : 'text-slate-400'} />
+            Roaming policies
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePricingTab('roaming-settings')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              activePricingTab === 'roaming-settings'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <SlidersHorizontal size={15} className={activePricingTab === 'roaming-settings' ? 'text-emerald-600' : 'text-slate-400'} />
+            Roaming settings
+          </button>
+        </div>
+        {selectedZone && (
+          <p className="px-2 text-xs font-medium text-slate-500">
+            Active zone: <strong className="text-slate-800">{selectedZone.name}</strong>
+          </p>
+        )}
+      </div>
+
+      {activePricingTab === 'price-sheets' && (
       <section className="mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-white/10 bg-gradient-to-r from-slate-950 via-emerald-950 to-teal-800 p-5 text-white sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -892,10 +1089,20 @@ export default function CowPricing({ revenue = false }) {
           </div>
         )}
       </section>
+      )}
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-3"><div><h2 className="font-bold text-slate-900">CPO roaming policy</h2><p className="mt-1 text-sm text-slate-500">CPO-wide default roaming behavior.</p></div>{cpoPolicy?.status && <CowStatus value={cpoPolicy.status} />}</div>
+      {activePricingTab === 'roaming-policies' && (
+      <section className="grid gap-5 lg:grid-cols-2">
+        <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-950 via-emerald-950 to-teal-800 p-5 text-white">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-emerald-200">CPO default</p>
+              <h2 className="mt-1 text-lg font-bold">CPO roaming policy</h2>
+              <p className="mt-0.5 text-xs text-white/70">CPO-wide default no-show, geofence & visit fee rules.</p>
+            </div>
+            {cpoPolicy?.status && <CowStatus value={cpoPolicy.status} />}
+          </div>
+          <div className="p-5">
           {cpoPolicy ? <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
             <PolicyMetric label="No-show wait" value={`${cpoPolicy.no_show_wait_minutes ?? '—'} min`} />
             <PolicyMetric label="Arrival geofence" value={`${cpoPolicy.arrival_geofence_meters ?? '—'} m`} />
@@ -908,9 +1115,18 @@ export default function CowPricing({ revenue = false }) {
             <button type="button" className={primaryButtonClass} onClick={openCpoPolicy}>{cpoPolicy ? 'Update policy' : 'Create policy'}</button>
             {cpoPolicy?.id && <button type="button" className={secondaryButtonClass} onClick={() => loadPolicyVersions(cpoPolicy)}>Version history</button>}
           </div>
+          </div>
         </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-3"><div><h2 className="font-bold text-slate-900">Zone roaming policy</h2><p className="mt-1 text-sm text-slate-500">Effective override for the selected zone.</p></div>{(zonePolicy?.override?.status ?? zonePolicy?.effective?.status) && <CowStatus value={zonePolicy.override?.status ?? zonePolicy.effective.status} />}</div>
+        <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-900 via-indigo-950 to-violet-800 p-5 text-white">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-violet-200">Zone override</p>
+              <h2 className="mt-1 text-lg font-bold">Zone roaming policy</h2>
+              <p className="mt-0.5 text-xs text-white/70">Effective override for {selectedZone?.name || 'the selected zone'}.</p>
+            </div>
+            {(zonePolicy?.override?.status ?? zonePolicy?.effective?.status) && <CowStatus value={zonePolicy.override?.status ?? zonePolicy.effective.status} />}
+          </div>
+          <div className="p-5">
           {zonePolicy ? <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
             <PolicyMetric label="Effective scope" value={zonePolicy.effective_scope ?? 'CPO'} />
             <PolicyMetric label="Override" value={zonePolicy.override ? `v${zonePolicy.override.version ?? 1} (${zonePolicy.override.status ?? 'ACTIVE'})` : 'Not configured'} />
@@ -936,8 +1152,104 @@ export default function CowPricing({ revenue = false }) {
               }}>Change status</button>
             )}
           </div>
+          </div>
         </article>
       </section>
+      )}
+
+      {activePricingTab === 'roaming-settings' && (
+      <section className="grid gap-5 lg:grid-cols-2">
+        {[
+          {
+            scope: 'cpo',
+            eyebrow: 'CPO-wide defaults',
+            headerClass: 'from-slate-950 via-emerald-950 to-teal-800 text-emerald-200',
+            title: 'CPO-wide ROAMING settings',
+            subtitle: 'Operational thresholds, offer timeouts, GPS & lookup limits across the CPO.',
+            view: cpoSettingsView,
+            row: cpoSettingsView?.cpo_default,
+            emptyText: 'No CPO-wide ROAMING settings configured; code defaults apply.',
+            disabled: false,
+          },
+          {
+            scope: 'zone',
+            eyebrow: selectedZone?.name ? `Zone · ${selectedZone.name}` : 'Zone override',
+            headerClass: 'from-slate-900 via-indigo-950 to-violet-800 text-violet-200',
+            title: 'Zone ROAMING settings override',
+            subtitle: 'Per-zone overrides that fall back to CPO-wide settings and then code defaults.',
+            view: zoneSettingsView,
+            row: zoneSettingsView?.override,
+            emptyText: 'Select a zone to view or override ROAMING settings.',
+            disabled: !selectedZoneId,
+          },
+        ].map((card) => (
+          <article key={card.scope} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+            <div className={`flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r p-5 text-white ${card.headerClass}`}>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.15em] opacity-85">{card.eyebrow}</p>
+                <h2 className="mt-1 text-lg font-bold text-white">{card.title}</h2>
+                <p className="mt-0.5 text-xs text-white/70">{card.subtitle}</p>
+              </div>
+              {card.row && (
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
+                  v{card.row.version}
+                </span>
+              )}
+            </div>
+            <div className="p-5">
+
+            {card.view?.effective ? (
+              <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-3">
+                {ROAMING_SETTING_FIELDS.map(({ key, label }) => {
+                  const eff = card.view.effective?.[key];
+                  const displayVal = eff?.value === null || eff?.value === undefined
+                    ? '—'
+                    : typeof eff.value === 'boolean'
+                      ? (eff.value ? 'Enabled' : 'Disabled')
+                      : String(eff.value);
+                  return (
+                    <div key={key} className="rounded-xl border border-slate-200 bg-slate-50/60 p-2.5">
+                      <p className="truncate font-semibold text-slate-500" title={label}>{label}</p>
+                      <div className="mt-1 flex items-center justify-between gap-1">
+                        <span className="font-bold text-slate-900">{displayVal}</span>
+                        {eff?.source && (
+                          <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">
+                            {eff.source}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-slate-500">{card.emptyText}</p>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={primaryButtonClass}
+                disabled={card.disabled}
+                onClick={() => openRoamingSettingsModal(card.scope)}
+              >
+                {card.row ? (card.scope === 'cpo' ? 'Update settings' : 'Update override') : (card.scope === 'cpo' ? 'Configure settings' : 'Create override')}
+              </button>
+              {card.row?.id && (
+                <button
+                  type="button"
+                  className={secondaryButtonClass}
+                  onClick={() => loadSettingsVersions(card.row.id, card.title)}
+                >
+                  Version history
+                </button>
+              )}
+            </div>
+            </div>
+          </article>
+        ))}
+      </section>
+      )}
 
       {sheetModal && (
         <CowModal title="Create zone price sheet" onClose={() => setSheetModal(null)} wide>
@@ -1375,6 +1687,111 @@ export default function CowPricing({ revenue = false }) {
             </article>
           ))}</div>}
           {policyVersions.nextCursor && <div className="mt-4 flex justify-end"><button type="button" className={secondaryButtonClass} onClick={() => loadPolicyVersions(policyVersions.policy, policyVersions.nextCursor)}>Load more</button></div>}
+        </CowModal>
+      )}
+      {settingsModal && (
+        <CowModal
+          title={settingsModal.scope === 'cpo' ? 'CPO-wide ROAMING settings' : `Zone ROAMING settings (${selectedZone?.name || ''})`}
+          subtitle="Leave any field blank to fall back to the parent/code default."
+          onClose={() => !saving && setSettingsModal(null)}
+          wide
+        >
+          <form onSubmit={saveRoamingSettings} className="space-y-4">
+            {settingsModal.row?.version != null && (
+              <label className="block max-w-xs text-xs font-semibold text-slate-600">
+                Expected version *
+                <input
+                  required
+                  type="number"
+                  min="1"
+                  value={settingsForm.expected_version}
+                  onChange={(e) => setSettingsForm((c) => ({ ...c, expected_version: e.target.value }))}
+                  className={`${inputClass} mt-1`}
+                />
+              </label>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {ROAMING_SETTING_FIELDS.map(({ key, label, type, placeholder }) => {
+                const eff = settingsModal.effective?.[key];
+                const effLabel = eff?.value === null || eff?.value === undefined
+                  ? '—'
+                  : typeof eff.value === 'boolean'
+                    ? (eff.value ? 'Enabled' : 'Disabled')
+                    : String(eff.value);
+                return (
+                  <label key={key} className="text-xs font-semibold text-slate-600">
+                    <span>{label}</span>
+                    {type === 'boolean' ? (
+                      <select
+                        value={settingsForm[key]}
+                        onChange={(e) => setSettingsForm((c) => ({ ...c, [key]: e.target.value }))}
+                        className={`${inputClass} mt-1`}
+                      >
+                        <option value="">Use default ({effLabel})</option>
+                        <option value="true">Enabled (true)</option>
+                        <option value="false">Disabled (false)</option>
+                      </select>
+                    ) : (
+                      <input
+                        type={type}
+                        step={type === 'number' ? '1' : undefined}
+                        value={settingsForm[key]}
+                        placeholder={placeholder || `Default: ${effLabel}`}
+                        onChange={(e) => setSettingsForm((c) => ({ ...c, [key]: e.target.value }))}
+                        className={`${inputClass} mt-1`}
+                      />
+                    )}
+                    {eff?.source && (
+                      <span className="mt-1 block text-[11px] font-normal text-slate-400">
+                        Effective: {effLabel} ({eff.source})
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" className={secondaryButtonClass} onClick={() => setSettingsModal(null)} disabled={saving}>Cancel</button>
+              <button type="submit" className={primaryButtonClass} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
+            </div>
+          </form>
+        </CowModal>
+      )}
+      {settingsVersions && (
+        <CowModal title={`${settingsVersions.title} — version history`} onClose={() => setSettingsVersions(null)} wide>
+          {settingsVersions.items.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500">No settings versions found.</p>
+          ) : (
+            <div className="space-y-3">
+              {settingsVersions.items.map((ver, idx) => (
+                <article key={`${ver.version}-${idx}`} className="rounded-xl border border-slate-200 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-sm text-slate-900">Version {ver.version}</strong>
+                    <span className="text-xs text-slate-500">{formatCowDate(ver.changed_at)}</span>
+                  </div>
+                  <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+                    {Object.entries(ver.values || {}).map(([k, v]) => (
+                      <div key={k} className="rounded-lg bg-slate-50 px-2.5 py-1.5">
+                        <span className="text-slate-500">{k}:</span>{' '}
+                        <strong className="text-slate-800">{v === null || v === undefined ? 'null' : String(v)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          {settingsVersions.nextCursor && (
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                onClick={() => loadSettingsVersions(settingsVersions.settingsId, settingsVersions.title, settingsVersions.nextCursor)}
+              >
+                Load more
+              </button>
+            </div>
+          )}
         </CowModal>
       )}
     </CowPageFrame>

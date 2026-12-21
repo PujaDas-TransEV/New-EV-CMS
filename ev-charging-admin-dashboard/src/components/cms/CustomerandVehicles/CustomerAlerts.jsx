@@ -17,7 +17,6 @@ import {
   AlertTriangle,
   Info,
   X,
-  Eye,
   Loader2,
   Filter,
   RefreshCw,
@@ -105,6 +104,20 @@ const STATUS_CONFIG = {
 const STATUS_ORDER = ['open', 'in_progress', 'resolved', 'closed'];
 const TICKETS_PER_PAGE = 6;
 
+const DISPUTE_REASON_LABELS = {
+  CHARGED_TWICE: 'Charged twice',
+  WRONG_AMOUNT: 'Wrong amount',
+  FAILED_BUT_BILLED: 'Charging failed but billed',
+  REFUND_NOT_RECEIVED: 'Refund not received',
+  OTHER: 'Other (see the message)',
+};
+
+const LINK_TYPE_META = {
+  CHARGING_SESSION: { label: 'Charging Session', route: '/charger-session' },
+  ROAMING_BOOKING: { label: 'CoW Van Booking', route: '/charger-on-wheels/roaming-bookings' },
+  WALLET_TRANSACTION: { label: 'Wallet Transaction', route: '/customers' },
+};
+
 // ---------------------------------------------------------------------------
 // Helpers to normalise whatever shape the backend returns
 // ---------------------------------------------------------------------------
@@ -114,6 +127,9 @@ const mapTicket = (raw) => ({
   description: raw.description || raw.message || raw.body || '',
   status: (raw.status || 'open').toLowerCase(),
   priority: (raw.priority || raw.severity || 'medium').toLowerCase(),
+  kind: (raw.kind || 'GENERAL').toUpperCase(),
+  dispute_reason: raw.dispute_reason || null,
+  link: raw.link || null,
   customer: {
     id: raw.customer?.id || raw.customer_id || 'N/A',
     name: raw.customer?.name || raw.customer_name || 'Unknown Customer',
@@ -139,6 +155,7 @@ const CustomerAlerts = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [kindFilter, setKindFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
 
   const [tickets, setTickets] = useState([]);
@@ -148,6 +165,7 @@ const CustomerAlerts = () => {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [ticketDetailLoading, setTicketDetailLoading] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusError, setStatusError] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [isSendingReply, setIsSendingReply] = useState(false);
   const [replyError, setReplyError] = useState('');
@@ -188,9 +206,15 @@ const CustomerAlerts = () => {
     setLoading(true);
     setError('');
     try {
-      const response = await authenticatedRequest(API_CONFIG.TICKETS_LIST_API, {
-        method: 'GET'
-      });
+      const params = new URLSearchParams();
+      if (kindFilter === 'DISPUTE' || kindFilter === 'GENERAL') {
+        params.set('kind', kindFilter);
+      }
+      const query = params.toString();
+      const response = await authenticatedRequest(
+        `${API_CONFIG.TICKETS_LIST_API}${query ? `?${query}` : ''}`,
+        { method: 'GET' }
+      );
 
       if (!response.ok) {
         let msg = `Failed to load tickets (${response.status})`;
@@ -215,7 +239,7 @@ const CustomerAlerts = () => {
     } finally {
       setLoading(false);
     }
-  }, [authenticatedRequest]);
+  }, [authenticatedRequest, kindFilter]);
 
   const fetchTicketDetail = useCallback(
     async (ticketId) => {
@@ -243,15 +267,22 @@ const CustomerAlerts = () => {
   // -------------------------------------------------------------------------
   // ACTIONS
   // -------------------------------------------------------------------------
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    fetchTickets();
+  }, [isAuthenticated, kindFilter, fetchTickets]);
+
   const openTicket = (ticket) => {
     setSelectedTicket(ticket);
     setReplyText('');
     setReplyError('');
+    setStatusError(null);
     fetchTicketDetail(ticket.id);
   };
 
   const handleStatusChange = async (ticketId, newStatus) => {
     setIsUpdatingStatus(true);
+    setStatusError(null);
     try {
       const response = await authenticatedRequest(API_CONFIG.TICKET_STATUS_API(ticketId), {
         method: 'PATCH',
@@ -260,7 +291,21 @@ const CustomerAlerts = () => {
       });
 
       if (!response.ok) {
-        console.warn('Status update failed on server, not updating UI');
+        let msg = `Failed to update ticket status (${response.status}).`;
+        let openTicketId = null;
+        try {
+          const errBody = await response.json();
+          const errObj = errBody?.error || errBody;
+          if (errObj?.code === 'dispute_already_open') {
+            openTicketId = errObj.open_ticket_id || errBody?.open_ticket_id || null;
+            msg = errObj.message || 'Another dispute about this same item is already open.';
+          } else {
+            msg = errObj?.message || errBody?.detail || msg;
+          }
+        } catch (_) {
+          /* ignore */
+        }
+        setStatusError({ message: msg, openTicketId });
         return;
       }
 
@@ -270,6 +315,7 @@ const CustomerAlerts = () => {
       setSelectedTicket((prev) => (prev && prev.id === ticketId ? { ...prev, status: newStatus } : prev));
     } catch (err) {
       console.error('Error updating ticket status:', err);
+      setStatusError({ message: 'Could not reach the server while updating status.', openTicketId: null });
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -366,10 +412,11 @@ const CustomerAlerts = () => {
 
       const matchesPriority = priorityFilter === 'all' || ticket.priority === priorityFilter;
       const matchesStatus = statusFilter === 'all' || ticket.status === statusFilter;
+      const matchesKind = kindFilter === 'all' || ticket.kind === kindFilter;
 
-      return matchesSearch && matchesPriority && matchesStatus;
+      return matchesSearch && matchesPriority && matchesStatus && matchesKind;
     });
-  }, [tickets, searchQuery, priorityFilter, statusFilter]);
+  }, [tickets, searchQuery, priorityFilter, statusFilter, kindFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTickets.length / TICKETS_PER_PAGE));
   const paginatedTickets = filteredTickets.slice(
@@ -379,7 +426,7 @@ const CustomerAlerts = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, priorityFilter, statusFilter]);
+  }, [searchQuery, priorityFilter, statusFilter, kindFilter]);
 
   const stats = useMemo(() => {
     return {
@@ -495,6 +542,11 @@ const CustomerAlerts = () => {
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${st.badge}`}>
                     {st.label}
                   </span>
+                  {ticket.kind === 'DISPUTE' && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border bg-rose-50 text-rose-700 border-rose-200">
+                      Dispute{ticket.dispute_reason ? ` · ${DISPUTE_REASON_LABELS[ticket.dispute_reason] || ticket.dispute_reason}` : ''}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-gray-400 mt-1 font-mono">{ticket.id}</p>
               </div>
@@ -518,6 +570,60 @@ const CustomerAlerts = () => {
                     {ticket.description || 'No description provided.'}
                   </p>
                 </div>
+
+                {ticket.kind === 'DISPUTE' && (
+                  <div className="bg-rose-50/70 rounded-xl p-4 border border-rose-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <p className="text-xs font-bold text-rose-800 uppercase tracking-wide">
+                        Dispute Details
+                      </p>
+                      {ticket.dispute_reason && (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white text-rose-700 border border-rose-200">
+                          {DISPUTE_REASON_LABELS[ticket.dispute_reason] || ticket.dispute_reason}
+                        </span>
+                      )}
+                    </div>
+                    {ticket.link ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-lg p-3 border border-rose-100">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-gray-500">
+                            {LINK_TYPE_META[ticket.link.type]?.label || ticket.link.type}
+                          </p>
+                          <p className="text-xs font-mono text-gray-800 truncate">{ticket.link.id}</p>
+                        </div>
+                        {LINK_TYPE_META[ticket.link.type]?.route && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(LINK_TYPE_META[ticket.link.type].route)}
+                            className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition"
+                          >
+                            Open {LINK_TYPE_META[ticket.link.type].label}
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-rose-700">Customer raised a dispute ticket.</p>
+                    )}
+                  </div>
+                )}
+
+                {statusError && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900">
+                    <p className="font-medium">{statusError.message}</p>
+                    {statusError.openTicketId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusError(null);
+                          fetchTicketDetail(statusError.openTicketId);
+                        }}
+                        className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 underline hover:text-amber-950"
+                      >
+                        Open active dispute ({statusError.openTicketId})
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {/* Customer */}
                 <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
@@ -832,6 +938,21 @@ const CustomerAlerts = () => {
 
               <div className="flex-1" />
 
+              {/* Kind dropdown (General / Dispute) */}
+              <div className="relative">
+                <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <select
+                  value={kindFilter}
+                  onChange={(e) => setKindFilter(e.target.value)}
+                  className="pl-9 pr-8 py-2.5 rounded-xl border border-gray-300 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent appearance-none cursor-pointer"
+                >
+                  <option value="all">All Types</option>
+                  <option value="DISPUTE">Disputes</option>
+                  <option value="GENERAL">General</option>
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              </div>
+
               {/* Status dropdown */}
               <div className="relative">
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -932,6 +1053,11 @@ const CustomerAlerts = () => {
                                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${st.badge}`}>
                                   {st.label}
                                 </span>
+                                {ticket.kind === 'DISPUTE' && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border bg-rose-50 text-rose-700 border-rose-200">
+                                    Dispute{ticket.dispute_reason ? ` · ${DISPUTE_REASON_LABELS[ticket.dispute_reason] || ticket.dispute_reason}` : ''}
+                                  </span>
+                                )}
                               </div>
 
                               <p className="text-sm text-gray-500 mt-1.5 line-clamp-2">{ticket.description}</p>
