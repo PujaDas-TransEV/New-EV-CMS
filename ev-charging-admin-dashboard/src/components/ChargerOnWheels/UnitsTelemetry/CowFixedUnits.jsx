@@ -469,7 +469,7 @@ export default function CowFixedUnits() {
                           className={`${inputClass} mt-1.5 border-slate-200 bg-white`}
                           placeholder="e.g. Downtown service point"
                         />
-                        <span className="mt-1 block font-normal text-slate-500">3–80 characters</span>
+                        <span className="mt-1 block font-normal text-slate-500">3-80 characters</span>
                       </label>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <label className="text-xs font-semibold text-slate-600">

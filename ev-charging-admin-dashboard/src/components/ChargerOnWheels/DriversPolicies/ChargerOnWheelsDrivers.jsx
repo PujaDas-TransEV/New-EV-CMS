@@ -46,7 +46,7 @@ const COW_API = `${API_BASE_URL}/api/v1/cpo/cow`;
 const DRIVERS_API = `${COW_API}/drivers`;
 const POLICY_API = `${COW_API}/duty-policy`;
 const POLICIES_API = `${COW_API}/duty-policies`;
-const DUTY_HISTORY_LIMIT = 50;
+const DUTY_HISTORY_LIMIT = 100;
 
 const getList = (body, keys) => {
   if (Array.isArray(body)) return body;
@@ -151,6 +151,25 @@ const isSuspended = (driver) =>
     `${driver?.status ?? ''} ${driver?.driver_status ?? ''} ${driver?.account_status ?? ''}`,
   );
 
+const toLocalDateKey = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const formatDutyDuration = (minutes) => {
+  if (minutes === null || minutes === undefined || !Number.isFinite(Number(minutes))) return '—';
+  const total = Number(minutes);
+  if (total < 60) return `${total} min`;
+  const hrs = Math.floor(total / 60);
+  const mins = total % 60;
+  return mins > 0 ? `${total} min (${hrs}h ${mins}m)` : `${total} min (${hrs}h)`;
+};
+
 const isActiveDuty = (duty) => {
   const status = String(duty?.status ?? duty?.duty_status ?? '').toLowerCase();
   if (/complete|ended|closed|cancelled|inactive/.test(status)) return false;
@@ -195,6 +214,9 @@ function DriverDetails({
   driver,
   details,
   duties,
+  dutyNextCursor,
+  dutyLoadingMore,
+  onLoadMoreDuties,
   documents,
   documentsLoading,
   loading,
@@ -213,6 +235,9 @@ function DriverDetails({
   onClose,
   actionLoading,
 }) {
+  const [dutyDateFilter, setDutyDateFilter] = useState('');
+  const [dutyExpandedOpen, setDutyExpandedOpen] = useState(false);
+
   const profile = details || driver;
   const activeDuty = duties.find(isActiveDuty);
   const suspended = isSuspended(profile);
@@ -222,10 +247,79 @@ function DriverDetails({
   const phone = profile?.driver?.phone ?? profile?.phone ?? profile?.phone_number ?? profile?.mobile_number;
   const email = profile?.driver?.email ?? profile?.email;
 
+  const todayKey = toLocalDateKey(new Date());
+  const filteredDuties = useMemo(() => {
+    if (!dutyDateFilter) return duties;
+    return duties.filter((duty) => {
+      const startKey = toLocalDateKey(duty?.started_at ?? duty?.start_time ?? duty?.started_on);
+      const endKey = toLocalDateKey(duty?.ended_at ?? duty?.end_time ?? duty?.ended_on);
+      return startKey === dutyDateFilter || endKey === dutyDateFilter;
+    });
+  }, [duties, dutyDateFilter]);
+
+  const totalFilteredMinutes = useMemo(
+    () => filteredDuties.reduce((sum, duty) => sum + (Number(duty?.duration_minutes) || 0), 0),
+    [filteredDuties],
+  );
+
+  const renderDutyRows = (list) => {
+    if (list.length === 0) {
+      return (
+        <p className="px-4 py-10 text-center text-sm text-slate-500">
+          {dutyDateFilter
+            ? `No duty records found for ${dutyDateFilter}.`
+            : 'No duty records found for this driver.'}
+        </p>
+      );
+    }
+    return (
+      <div className="divide-y divide-slate-100">
+        {list.map((duty, index) => {
+          const active = isActiveDuty(duty);
+          return (
+            <div key={duty?.duty_id ?? duty?.id ?? index} className="px-5 py-4 hover:bg-slate-50/70">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-slate-800">
+                  {duty?.duty_id || duty?.id ? `Duty ${(duty.duty_id ?? duty.id).slice(0, 8)}…` : `Duty record ${index + 1}`}
+                </span>
+                <div className="flex items-center gap-2">
+                  {duty?.duration_minutes !== undefined && duty?.duration_minutes !== null && (
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                      {formatDutyDuration(duty.duration_minutes)}
+                    </span>
+                  )}
+                  <StatusBadge status={String(duty?.status ?? duty?.duty_status ?? (active ? 'Active' : 'Completed')).replaceAll('_', ' ').toLowerCase()} />
+                </div>
+              </div>
+              <div className="mt-2.5 grid grid-cols-1 gap-1.5 text-xs text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
+                <span><strong className="text-slate-500">Started:</strong> {formatDate(duty?.started_at ?? duty?.start_time ?? duty?.started_on)}</span>
+                <span><strong className="text-slate-500">Ended:</strong> {formatDate(duty?.ended_at ?? duty?.end_time ?? duty?.ended_on)}</span>
+                <span><strong className="text-slate-500">Duration:</strong> {formatDutyDuration(duty?.duration_minutes)}</span>
+                {duty?.end_reason
+                  ? <span><strong className="text-slate-500">End reason:</strong> {String(duty.end_reason).replaceAll('_', ' ')}</span>
+                  : duty?.auto_end_at
+                    ? <span><strong className="text-slate-500">Auto end:</strong> {formatDate(duty.auto_end_at)}</span>
+                    : null}
+              </div>
+              {duty?.end_note && (
+                <p className="mt-1.5 text-xs text-slate-500">Note: {duty.end_note}</p>
+              )}
+              {(duty?.location || duty?.start_location) && (
+                <p className="mt-2 flex items-center gap-1 text-xs text-slate-500">
+                  <MapPin size={13} /> {duty.location ?? duty.start_location}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <aside className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-sm" onMouseDown={onClose}>
       <section
-        className="flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl"
+        className="flex h-full w-full max-w-3xl flex-col overflow-y-auto bg-white shadow-2xl"
         onMouseDown={(event) => event.stopPropagation()}
         aria-label="Driver details"
       >
@@ -275,6 +369,11 @@ function DriverDetails({
                 <p className={`mt-2 text-sm font-semibold ${activeDuty ? 'text-emerald-700' : 'text-slate-600'}`}>
                   {activeDuty ? 'On duty' : 'Not on duty'}
                 </p>
+                {activeDuty && activeDuty.duration_minutes !== undefined && activeDuty.duration_minutes !== null && (
+                  <p className="mt-1 text-xs font-medium text-emerald-600">
+                    Duration: {formatDutyDuration(activeDuty.duration_minutes)}
+                  </p>
+                )}
               </div>
               <div className="rounded-xl border border-slate-200 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Duty records</p>
@@ -441,44 +540,152 @@ function DriverDetails({
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-slate-200">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3.5">
                 <div className="flex items-center gap-2 font-semibold text-slate-800">
-                  <FileClock size={17} className="text-emerald-700" /> Duty history
+                  <FileClock size={17} className="text-emerald-700" />
+                  <span>Duty history</span>
+                  <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                    {filteredDuties.length}{dutyDateFilter ? ` / ${duties.length}` : ''} shifts · {formatDutyDuration(totalFilteredMinutes)}
+                  </span>
                 </div>
-                <span className="text-xs text-slate-400">{duties.length} records</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="date"
+                    value={dutyDateFilter}
+                    onChange={(e) => setDutyDateFilter(e.target.value)}
+                    aria-label="Filter duty history by date"
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setDutyDateFilter(todayKey)}
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      dutyDateFilter === todayKey
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    Today
+                  </button>
+                  {dutyDateFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setDutyDateFilter('')}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                      All dates
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDutyExpandedOpen(true)}
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    Full view
+                  </button>
+                </div>
               </div>
-              {duties.length === 0 ? (
-                <p className="px-4 py-7 text-center text-sm text-slate-500">No duty records found for this driver.</p>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {duties.map((duty, index) => {
-                    const active = isActiveDuty(duty);
-                    return (
-                      <div key={duty?.duty_id ?? duty?.id ?? index} className="px-4 py-3.5">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-sm font-semibold text-slate-800">
-                            {duty?.duty_id ? `Duty ${duty.duty_id}` : `Duty record ${index + 1}`}
-                          </span>
-                          <StatusBadge status={String(duty?.status ?? duty?.duty_status ?? (active ? 'Active' : 'Completed')).replaceAll('_', ' ').toLowerCase()} />
-                        </div>
-                        <div className="mt-2 grid grid-cols-1 gap-1 text-xs text-slate-500 sm:grid-cols-2">
-                          <span>Started: {formatDate(duty?.started_at ?? duty?.start_time ?? duty?.started_on)}</span>
-                          <span>Ended: {formatDate(duty?.ended_at ?? duty?.end_time ?? duty?.ended_on)}</span>
-                        </div>
-                        {(duty?.location || duty?.start_location) && (
-                          <p className="mt-2 flex items-center gap-1 text-xs text-slate-500">
-                            <MapPin size={13} /> {duty.location ?? duty.start_location}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
+              {renderDutyRows(filteredDuties)}
+              {dutyNextCursor && (
+                <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-3 text-center">
+                  <button
+                    type="button"
+                    disabled={dutyLoadingMore}
+                    onClick={onLoadMoreDuties}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {dutyLoadingMore && <Loader2 size={13} className="animate-spin" />}
+                    {dutyLoadingMore ? 'Loading older shifts…' : 'Load older duty records'}
+                  </button>
                 </div>
               )}
             </div>
           </div>
         )}
       </section>
+
+      {dutyExpandedOpen && (
+        <div
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md"
+          onMouseDown={(event) => {
+            event.stopPropagation();
+            setDutyExpandedOpen(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Expanded driver duty history"
+            className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_24px_70px_-15px_rgba(15,23,42,0.35)]"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="h-1 w-full shrink-0 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500" />
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Driver duty history</p>
+                <h2 className="text-xl font-bold text-slate-900">{getDriverName(profile)}</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Showing {filteredDuties.length} shift{filteredDuties.length === 1 ? '' : 's'}
+                  {dutyDateFilter ? ` on ${dutyDateFilter}` : ''} · Total duration: <strong>{formatDutyDuration(totalFilteredMinutes)}</strong>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="date"
+                  value={dutyDateFilter}
+                  onChange={(e) => setDutyDateFilter(e.target.value)}
+                  aria-label="Filter expanded duty history by date"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setDutyDateFilter(todayKey)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    dutyDateFilter === todayKey
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Today
+                </button>
+                {dutyDateFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setDutyDateFilter('')}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    All dates
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDutyExpandedOpen(false)}
+                  className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
+                  aria-label="Close expanded duty history"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {renderDutyRows(filteredDuties)}
+              {dutyNextCursor && (
+                <div className="border-t border-slate-100 bg-slate-50/50 px-6 py-4 text-center">
+                  <button
+                    type="button"
+                    disabled={dutyLoadingMore}
+                    onClick={onLoadMoreDuties}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {dutyLoadingMore && <Loader2 size={13} className="animate-spin" />}
+                    {dutyLoadingMore ? 'Loading older shifts…' : 'Load older duty records'}
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </aside>
   );
 }
@@ -998,6 +1205,8 @@ export default function ChargerOnWheels() {
   const [selectedDriver, setSelectedDriver] = useState(null);
   const [driverDetails, setDriverDetails] = useState(null);
   const [duties, setDuties] = useState([]);
+  const [dutyNextCursor, setDutyNextCursor] = useState(null);
+  const [dutyLoadingMore, setDutyLoadingMore] = useState(false);
   const [documents, setDocuments] = useState([]);
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [unitHistory, setUnitHistory] = useState(null);
@@ -1194,6 +1403,7 @@ export default function ChargerOnWheels() {
     setSelectedDriver(driver);
     setDriverDetails(null);
     setDuties([]);
+    setDutyNextCursor(null);
     setDocuments([]);
     setDetailsLoading(true);
     setActionMessage('');
@@ -1216,12 +1426,35 @@ export default function ChargerOnWheels() {
           : profileBody;
       setDriverDetails(resolvedDetails);
       setDuties(getList(dutyBody, ['duties', 'driver_duties', 'duty_records', 'items', 'records', 'history']));
+      setDutyNextCursor(dutyBody?.next_cursor ?? dutyBody?.data?.next_cursor ?? null);
     } catch (requestError) {
       setActionMessage(requestError.message || 'Could not load driver details.');
     } finally {
       setDetailsLoading(false);
     }
   }, [authenticatedRequest, fetchDriverDocuments]);
+
+  const loadMoreDuties = useCallback(async () => {
+    const driverId = getDriverId(driverDetails || selectedDriver);
+    if (!driverId || !dutyNextCursor || dutyLoadingMore) return;
+    setDutyLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ limit: String(DUTY_HISTORY_LIMIT), cursor: dutyNextCursor });
+      const response = await authenticatedRequest(
+        `${DRIVERS_API}/${encodeURIComponent(driverId)}/duty?${params}`,
+        { method: 'GET' },
+      );
+      if (!response.ok) throw new Error(await responseError(response, 'Could not load older duty records.'));
+      const dutyBody = await response.json();
+      const moreItems = getList(dutyBody, ['duties', 'driver_duties', 'duty_records', 'items', 'records', 'history']);
+      setDuties((current) => [...current, ...moreItems]);
+      setDutyNextCursor(dutyBody?.next_cursor ?? dutyBody?.data?.next_cursor ?? null);
+    } catch (requestError) {
+      setActionMessage(requestError.message || 'Could not load older duty records.');
+    } finally {
+      setDutyLoadingMore(false);
+    }
+  }, [authenticatedRequest, driverDetails, dutyLoadingMore, dutyNextCursor, selectedDriver]);
 
   const fetchDriverUnitHistory = async (driver, cursor = '') => {
     const id = getDriverId(driver);
@@ -1869,6 +2102,9 @@ export default function ChargerOnWheels() {
           driver={selectedDriver}
           details={driverDetails}
           duties={duties}
+          dutyNextCursor={dutyNextCursor}
+          dutyLoadingMore={dutyLoadingMore}
+          onLoadMoreDuties={loadMoreDuties}
           documents={documents}
           documentsLoading={documentsLoading}
           loading={detailsLoading}
