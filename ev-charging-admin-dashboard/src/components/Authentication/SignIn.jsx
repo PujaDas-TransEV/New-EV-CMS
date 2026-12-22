@@ -14,11 +14,6 @@ import {
 import { useAuth, isAppIdConfigured } from '../Authentication/AuthContext';
 import Background from '../../assets/bg.jpg';
 
-/* ============================================================
-   The login form asks for exactly two things now.
-   The CPO is selected by the configured App ID header, never by
-   a UUID the user pastes in.
-   ============================================================ */
 
 const OTP_LENGTH = 6;
 
@@ -35,9 +30,7 @@ const formatClock = (totalSeconds) => {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 };
 
-/* ------------------------------------------------------------
-   Message strip
-   ------------------------------------------------------------ */
+
 
 const Notice = ({ tone = 'error', children }) => {
   if (!children) return null;
@@ -62,9 +55,6 @@ const Notice = ({ tone = 'error', children }) => {
   );
 };
 
-/* ------------------------------------------------------------
-   Six-box code entry, with paste support
-   ------------------------------------------------------------ */
 
 const CodeInput = ({ value, onChange, disabled, onComplete }) => {
   const inputsRef = useRef([]);
@@ -134,7 +124,7 @@ const CodeInput = ({ value, onChange, disabled, onComplete }) => {
     <div className="flex justify-between gap-2" onPaste={handlePaste}>
       {Array.from({ length: OTP_LENGTH }).map((_, index) => (
         <input
-          // eslint-disable-next-line react/no-array-index-key
+        
           key={index}
           ref={(element) => {
             inputsRef.current[index] = element;
@@ -158,9 +148,7 @@ const CodeInput = ({ value, onChange, disabled, onComplete }) => {
   );
 };
 
-/* ------------------------------------------------------------
-   Page
-   ------------------------------------------------------------ */
+
 
 const SignIn = () => {
   const navigate = useNavigate();
@@ -187,8 +175,7 @@ const SignIn = () => {
   const appIdMissing = !isAppIdConfigured();
   const redirectTo = location.state?.from?.pathname || '/dashboard';
 
-  /* One ticker drives both countdowns. They are UI guidance only —
-     the server decides whether a resend is actually allowed. */
+ 
   useEffect(() => {
     if (!challenge) return undefined;
 
@@ -315,7 +302,6 @@ const SignIn = () => {
     return `${head}${'•'.repeat(Math.max(name.length - 2, 1))}@${domain}`;
   }, [email]);
 
-  /* ---------------- render ---------------- */
 
   return (
     <div className="flex min-h-screen bg-white">

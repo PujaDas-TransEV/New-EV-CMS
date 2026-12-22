@@ -616,6 +616,7 @@ const COW_TOP_MENU = [
 
 const COW_BOTTOM_MENU = [
   { name: "Revenue Management", icon: FaWallet, path: "/revenue/overview" },
+  { name: "Customers & Vehicles", icon: FaUsers, path: "/customers" },
   { name: "Reports & Analytics", icon: FaChartBar, path: "/reports" },
   { name: "App Management", icon: FaMobileAlt, path: "/app-management" },
   { name: "Alerts", icon: FaBell, path: "/alerts" },
