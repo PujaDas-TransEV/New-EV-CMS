@@ -8,17 +8,7 @@ import React, {
   useState,
 } from 'react';
 
-/* ============================================================
-   CONFIGURATION
-   ============================================================
-   REACT_APP_CPO_APP_ID is public routing metadata, NOT a secret.
-   It must never be typed by the user and never appear in a URL.
 
-   .env
-   -----------------------------------------------------------
-   REACT_APP_API_BASE_URL=https://dev-evcmsnew.transev.site
-   REACT_APP_CPO_APP_ID=cpo_dummy_735f36a898b84ce68a350db38c90bf9b
-   ============================================================ */
 
 export const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew.transev.site';
@@ -52,18 +42,10 @@ export const PHASE = {
   AUTHENTICATED: 'AUTHENTICATED',
 };
 
-/* ============================================================
-   PERSISTENT SESSION STORAGE
-   ============================================================
-   The whole token set lives under ONE key so access token,
-   refresh token and both expiries are always replaced together
-   (atomic rotation). localStorage is used so the session
-   survives a browser restart until session_expires_at.
-   ============================================================ */
 
 const STORAGE_KEY = 'transev.cpo.session.v2';
 
-/* Keys written by the previous implementation. */
+
 const LEGACY_KEYS = [
   'token',
   'refresh_token',
@@ -98,7 +80,7 @@ const writeSession = (session) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   } catch {
-    /* storage full or blocked — the in-memory session still works */
+    
   }
 };
 
@@ -111,7 +93,7 @@ const removeSession = () => {
   }
 };
 
-/* Build a session object from any token response. */
+
 const sessionFromTokenResponse = (data) => ({
   accessToken: data.access_token,
   refreshToken: data.refresh_token,
@@ -122,9 +104,7 @@ const sessionFromTokenResponse = (data) => ({
   mustChangePassword: Boolean(data.must_change_password),
 });
 
-/* ============================================================
-   ERRORS
-   ============================================================ */
+
 
 export class ApiError extends Error {
   constructor(message, { status, code } = {}) {
@@ -143,8 +123,7 @@ const readBody = async (response) => {
   }
 };
 
-/* The backend keeps credential failures deliberately generic,
-   so the UI copy must stay generic too. */
+
 const GENERIC_LOGIN_FAILURE = 'Unable to sign in with the supplied credentials.';
 
 export const describeError = (status, body, fallback) => {
@@ -192,9 +171,6 @@ export const describeError = (status, body, fallback) => {
   return message || fallback || 'Something went wrong. Try again.';
 };
 
-/* ============================================================
-   CONTEXT
-   ============================================================ */
 
 const AuthContext = createContext(null);
 
@@ -204,9 +180,7 @@ export const AuthProvider = ({ children }) => {
   const [cpoContext, setCpoContext] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  /* Tokens live in a ref as well as localStorage: the ref is the
-     value every in-flight request reads, so a rotation is visible
-     immediately without waiting for a re-render. */
+ 
   const sessionRef = useRef(null);
   const refreshPromiseRef = useRef(null);
   const refreshTimerRef = useRef(null);
@@ -216,10 +190,7 @@ export const AuthProvider = ({ children }) => {
   const isAuthenticated =
     phase === PHASE.AUTHENTICATED || phase === PHASE.PASSWORD_CHANGE_REQUIRED;
 
-  /* ----------------------------------------------------------
-     SESSION HELPERS
-     ---------------------------------------------------------- */
-
+ 
   const persist = useCallback((session) => {
     sessionRef.current = session;
     writeSession(session);
@@ -245,7 +216,7 @@ export const AuthProvider = ({ children }) => {
 
   const getAccessToken = useCallback(() => sessionRef.current?.accessToken || null, []);
 
-  /* Refresh 60s early so a request never rides an expiring token. */
+ 
   const accessTokenNeedsRefresh = useCallback(() => {
     const session = sessionRef.current;
     if (!session) return false;
@@ -260,13 +231,7 @@ export const AuthProvider = ({ children }) => {
     return session.sessionExpiresAt > Date.now();
   }, []);
 
-  /* ----------------------------------------------------------
-     REFRESH — serialized
-     ----------------------------------------------------------
-     The refresh token is one-time. Two concurrent refreshes would
-     replay a consumed token and kill the whole session, so every
-     caller shares a single in-flight promise.
-     ---------------------------------------------------------- */
+  
 
   const refreshAccessToken = useCallback(async () => {
     if (refreshPromiseRef.current) {
@@ -290,8 +255,7 @@ export const AuthProvider = ({ children }) => {
             'Content-Type': 'application/json',
             Accept: 'application/json',
           },
-          /* No X-CPO-App-ID here: refresh uses the session's own
-             tenant context and must not reselect it. */
+        
           body: JSON.stringify({ refresh_token: current.refreshToken }),
         });
 
@@ -326,21 +290,13 @@ export const AuthProvider = ({ children }) => {
     }
   }, [clearSession, persist]);
 
-  /* ----------------------------------------------------------
-     CENTRAL AUTHENTICATED FETCH
-     ----------------------------------------------------------
-     Every protected call in the app should go through this, so
-     bearer auth and App-ID context are attached in exactly one
-     place and no screen can invent its own CPO context.
-     ---------------------------------------------------------- */
+ 
 
   const buildHeaders = useCallback((token, options) => {
     const headers = new Headers(options.headers || {});
     headers.set('Authorization', `Bearer ${token}`);
 
-    /* Only default to JSON if the caller didn't ask for something
-       else — an SSE request needs Accept: text/event-stream and
-       must not be overwritten here. */
+  
     if (!headers.has('Accept')) headers.set('Accept', 'application/json');
 
     if (CPO_APP_ID) headers.set('X-CPO-App-ID', CPO_APP_ID);
@@ -369,8 +325,7 @@ export const AuthProvider = ({ children }) => {
 
       if (response.status !== 401) return response;
 
-      /* A token can be rejected before its local expiry.
-         Refresh once, retry once, then give up. */
+    
       token = await refreshAccessToken();
       if (!token) throw new ApiError('Session expired', { status: 401 });
 
@@ -395,9 +350,7 @@ export const AuthProvider = ({ children }) => {
     ],
   );
 
-  /* ----------------------------------------------------------
-     /auth/me BOOTSTRAP
-     ---------------------------------------------------------- */
+ 
 
   const loadIdentity = useCallback(async () => {
     const response = await authenticatedRequest(ENDPOINTS.me, { method: 'GET' });
@@ -462,14 +415,7 @@ export const AuthProvider = ({ children }) => {
     return { identity, context, mustChangePassword };
   }, [authenticatedRequest, persist]);
 
-  /* ----------------------------------------------------------
-     STARTUP — this is what keeps the user signed in
-     ----------------------------------------------------------
-     On every page load: read the stored session, refresh the
-     access token if needed, then confirm with /auth/me. The app
-     stays in BOOTSTRAPPING while this runs, so protected routes
-     wait instead of bouncing the user to the login screen.
-     ---------------------------------------------------------- */
+  
 
   useEffect(() => {
     mountedRef.current = true;
@@ -504,9 +450,7 @@ export const AuthProvider = ({ children }) => {
         if (error?.status === 401 || error?.status === 403) {
           clearSession();
         } else if (mountedRef.current) {
-          /* Backend unreachable. Keep the stored tokens — the user
-             should not lose their session over a flaky network —
-             but do not mount the app with unverified identity. */
+        
           setPhase(PHASE.UNAUTHENTICATED);
         }
       }
@@ -523,9 +467,7 @@ export const AuthProvider = ({ children }) => {
     sessionStillValid,
   ]);
 
-  /* ----------------------------------------------------------
-     PROACTIVE REFRESH TIMER
-     ---------------------------------------------------------- */
+
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -546,7 +488,7 @@ export const AuthProvider = ({ children }) => {
 
     schedule();
 
-    /* A tab that was asleep may wake up with an expired token. */
+    
     const onWake = () => {
       if (document.visibilityState === 'visible' && accessTokenNeedsRefresh()) {
         refreshAccessToken();
@@ -566,12 +508,7 @@ export const AuthProvider = ({ children }) => {
     };
   }, [accessTokenNeedsRefresh, isAuthenticated, refreshAccessToken]);
 
-  /* ----------------------------------------------------------
-     CROSS-TAB SYNC
-     ----------------------------------------------------------
-     Sign out in one tab signs out everywhere; a refresh in one
-     tab hands the rotated tokens to the others.
-     ---------------------------------------------------------- */
+ 
 
   useEffect(() => {
     const onStorage = (event) => {
@@ -590,7 +527,7 @@ export const AuthProvider = ({ children }) => {
       try {
         sessionRef.current = JSON.parse(event.newValue);
       } catch {
-        /* ignore malformed write */
+     
       }
     };
 
@@ -598,9 +535,7 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  /* ----------------------------------------------------------
-     LOGIN STEP 1 — email + password
-     ---------------------------------------------------------- */
+ 
 
   const startLogin = useCallback(async ({ email, password }) => {
     if (!isAppIdConfigured()) {
@@ -641,14 +576,10 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  /* ----------------------------------------------------------
-     LOGIN STEP 2 — verify the emailed code
-     ---------------------------------------------------------- */
 
   const verifyOtp = useCallback(
     async ({ challengeId, code }) => {
-      /* No App-ID header here: the challenge already carries the
-         authoritative tenant context. */
+    
       const response = await fetch(ENDPOINTS.verify2fa, {
         method: 'POST',
         headers: {
@@ -707,9 +638,6 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  /* ----------------------------------------------------------
-     PASSWORD CHANGE (authenticated)
-     ---------------------------------------------------------- */
 
   const changePassword = useCallback(
     async ({ currentPassword, newPassword }) => {
@@ -736,9 +664,7 @@ export const AuthProvider = ({ children }) => {
     [authenticatedRequest, clearSession],
   );
 
-  /* ----------------------------------------------------------
-     SESSIONS + LOGOUT
-     ---------------------------------------------------------- */
+  
 
   const listSessions = useCallback(async () => {
     const response = await authenticatedRequest(ENDPOINTS.sessions, { method: 'GET' });
@@ -788,15 +714,7 @@ export const AuthProvider = ({ children }) => {
     [authenticatedRequest, clearSession],
   );
 
-  /* ---------------------------------------------------------- */
-
-  /* ----------------------------------------------------------
-     BACKWARD COMPATIBILITY
-     ----------------------------------------------------------
-     Screens written against the previous context keep working:
-     they can go on using loading / login / refreshToken /
-     isTokenExpired until they are migrated.
-     ---------------------------------------------------------- */
+  
 
   const legacyLogin = useCallback(
     (accessToken, refreshTokenValue, accessTokenExpiresAt, userInfo, sessionExpiresAt) => {
