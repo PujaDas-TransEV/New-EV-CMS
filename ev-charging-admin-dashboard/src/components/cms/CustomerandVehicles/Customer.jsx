@@ -3,6 +3,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../Authentication/AuthContext';
 import {
+  CustomerWalletAdjustmentForm,
+} from '../../AppManagement/CustomerWalletAdjustmentPanel';
+import {
   Settings,
   Plus,
   ChevronDown,
@@ -286,6 +289,12 @@ const Drivers = () => {
   });
   const [walletLoadingMore, setWalletLoadingMore] = useState(false);
   const [selectedCustomerForWallet, setSelectedCustomerForWallet] = useState(null);
+  const [walletAdjustmentCustomer, setWalletAdjustmentCustomer] = useState(null);
+  const [blockModalCustomer, setBlockModalCustomer] = useState(null);
+  const [blockReason, setBlockReason] = useState('');
+  const [blockSubmitting, setBlockSubmitting] = useState(false);
+  const [blockError, setBlockError] = useState('');
+  const [blockOpenReasons, setBlockOpenReasons] = useState([]);
   
   // Pagination state
   const [pagination, setPagination] = useState({
@@ -538,6 +547,87 @@ const Drivers = () => {
     });
     setShowWalletModal(true);
     fetchWalletTransactions(customer.id);
+  };
+
+  const handleBlockCustomerSubmit = async (e) => {
+    e.preventDefault();
+    if (!blockModalCustomer?.id) return;
+    const trimmed = blockReason.trim();
+    if (trimmed.length < 5 || trimmed.length > 500) {
+      setBlockError('Block reason must be between 5 and 500 characters.');
+      return;
+    }
+    setBlockSubmitting(true);
+    setBlockError('');
+    setBlockOpenReasons([]);
+    try {
+      const response = await authenticatedRequest(
+        `${API_BASE_URL}/api/v1/cpo/customers/${encodeURIComponent(blockModalCustomer.id)}/block`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason: trimmed }),
+        },
+      );
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const errObj = body?.error || body;
+        setBlockError(errObj?.message || `Could not block customer (${response.status}).`);
+        if (Array.isArray(errObj?.reasons)) setBlockOpenReasons(errObj.reasons);
+        return;
+      }
+      setSelectedCustomer((prev) =>
+        prev && prev.id === blockModalCustomer.id
+          ? { ...prev, status: body.status || 'BLOCKED', blocked_reason: body.blocked_reason ?? trimmed }
+          : prev,
+      );
+      setCustomers((prev) =>
+        prev.map((c) =>
+          c.id === blockModalCustomer.id
+            ? { ...c, status: body.status || 'BLOCKED', blocked_reason: body.blocked_reason ?? trimmed }
+            : c,
+        ),
+      );
+      setBlockModalCustomer(null);
+      setBlockReason('');
+    } catch (err) {
+      setBlockError(err.message || 'Could not reach the server.');
+    } finally {
+      setBlockSubmitting(false);
+    }
+  };
+
+  const handleUnblockCustomer = async (customerId) => {
+    setUpdatingStatus(true);
+    setStatusUpdateError('');
+    try {
+      const response = await authenticatedRequest(
+        `${API_BASE_URL}/api/v1/cpo/customers/${encodeURIComponent(customerId)}/unblock`,
+        { method: 'POST' },
+      );
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const errObj = body?.error || body;
+        setStatusUpdateError(errObj?.message || `Could not unblock customer (${response.status}).`);
+        return;
+      }
+      setSelectedCustomer((prev) =>
+        prev && prev.id === customerId
+          ? { ...prev, status: body.status || 'ACTIVE', blocked_reason: null }
+          : prev,
+      );
+      setCustomers((prev) =>
+        prev.map((c) =>
+          c.id === customerId
+            ? { ...c, status: body.status || 'ACTIVE', blocked_reason: null }
+            : c,
+        ),
+      );
+    } catch (err) {
+      setStatusUpdateError(err.message || 'Could not reach the server.');
+    } finally {
+      setUpdatingStatus(false);
+    }
   };
 
   const updateCustomerStatus = async (customerId, newStatus) => {
@@ -844,16 +934,26 @@ const Drivers = () => {
                 </div>
               </div>
             </div>
-            <button
-              onClick={() => {
-                setShowWalletModal(false);
-                setSelectedCustomerForWallet(null);
-                setWalletTransactions([]);
-              }}
-              className="p-2 hover:bg-gray-100 rounded-xl transition"
-            >
-              <X className="w-6 h-6 text-gray-500" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setWalletAdjustmentCustomer(selectedCustomerForWallet)}
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+              >
+                <Wallet size={14} />
+                Adjust Wallet
+              </button>
+              <button
+                onClick={() => {
+                  setShowWalletModal(false);
+                  setSelectedCustomerForWallet(null);
+                  setWalletTransactions([]);
+                }}
+                className="p-2 hover:bg-gray-100 rounded-xl transition"
+              >
+                <X className="w-6 h-6 text-gray-500" />
+              </button>
+            </div>
           </div>
 
           <div className="p-6">
@@ -1312,10 +1412,20 @@ const Drivers = () => {
 
             {/* Status Update */}
             <div className="border-t border-gray-200 pt-4">
-              <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                <Power size={16} className="text-gray-500" />
-                Update Status
-              </h4>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                  <Power size={16} className="text-gray-500" />
+                  Update Status
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setWalletAdjustmentCustomer(selectedCustomer)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                >
+                  <Wallet size={14} />
+                  Adjust Wallet
+                </button>
+              </div>
               
               {statusUpdateError && (
                 <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm mb-3">
@@ -1323,27 +1433,33 @@ const Drivers = () => {
                 </div>
               )}
 
+              {selectedCustomer.status === 'BLOCKED' && selectedCustomer.blocked_reason && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-800 text-xs mb-3">
+                  <strong>Blocked reason:</strong> {selectedCustomer.blocked_reason}
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-3">
                 {selectedCustomer.status === 'ACTIVE' ? (
                   <>
                     <button
-                      onClick={() => updateCustomerStatus(selectedCustomer.id, 'SUSPENDED')}
+                      type="button"
+                      onClick={() => {
+                        setBlockReason('');
+                        setBlockError('');
+                        setBlockOpenReasons([]);
+                        setBlockModalCustomer(selectedCustomer);
+                      }}
                       disabled={updatingStatus}
-                      className="flex-1 px-4 py-2.5 bg-orange-500 text-white rounded-xl hover:bg-orange-600 transition flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 disabled:opacity-50"
+                      className="flex-1 px-4 py-2.5 bg-gradient-to-r from-orange-500 to-amber-600 text-white rounded-xl hover:from-orange-600 hover:to-amber-700 transition flex items-center justify-center gap-2 font-medium shadow-lg shadow-orange-500/25 disabled:opacity-50"
                     >
-                      {updatingStatus ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <>
-                          <UserMinus size={16} />
-                          Suspend
-                        </>
-                      )}
+                      <UserMinus size={16} />
+                      Block
                     </button>
                     <button
                       onClick={() => updateCustomerStatus(selectedCustomer.id, 'INACTIVE')}
                       disabled={updatingStatus}
-                      className="flex-1 px-4 py-2.5 bg-red-500 text-white rounded-xl hover:bg-red-600 transition flex items-center justify-center gap-2 shadow-lg shadow-red-500/25 disabled:opacity-50"
+                      className="flex-1 px-4 py-2.5 bg-red-500 text-white rounded-xl hover:bg-red-600 transition flex items-center justify-center gap-2 font-medium shadow-lg shadow-red-500/25 disabled:opacity-50"
                     >
                       {updatingStatus ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -1355,6 +1471,22 @@ const Drivers = () => {
                       )}
                     </button>
                   </>
+                ) : selectedCustomer.status === 'BLOCKED' ? (
+                  <button
+                    type="button"
+                    onClick={() => handleUnblockCustomer(selectedCustomer.id)}
+                    disabled={updatingStatus}
+                    className="flex-1 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 text-white rounded-xl hover:from-emerald-600 hover:to-green-700 transition flex items-center justify-center gap-2 font-medium shadow-lg shadow-emerald-500/25 disabled:opacity-50"
+                  >
+                    {updatingStatus ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        <UserPlusIcon size={16} />
+                        Unblock
+                      </>
+                    )}
+                  </button>
                 ) : selectedCustomer.status === 'SUSPENDED' ? (
                   <>
                     <button
@@ -1372,6 +1504,20 @@ const Drivers = () => {
                       )}
                     </button>
                     <button
+                      type="button"
+                      onClick={() => {
+                        setBlockReason('');
+                        setBlockError('');
+                        setBlockOpenReasons([]);
+                        setBlockModalCustomer(selectedCustomer);
+                      }}
+                      disabled={updatingStatus}
+                      className="flex-1 px-4 py-2.5 bg-gradient-to-r from-orange-500 to-amber-600 text-white rounded-xl hover:from-orange-600 hover:to-amber-700 transition flex items-center justify-center gap-2 font-medium shadow-lg shadow-orange-500/25 disabled:opacity-50"
+                    >
+                      <UserMinus size={16} />
+                      Block
+                    </button>
+                    <button
                       onClick={() => updateCustomerStatus(selectedCustomer.id, 'INACTIVE')}
                       disabled={updatingStatus}
                       className="flex-1 px-4 py-2.5 bg-red-500 text-white rounded-xl hover:bg-red-600 transition flex items-center justify-center gap-2 shadow-lg shadow-red-500/25 disabled:opacity-50"
@@ -1387,20 +1533,36 @@ const Drivers = () => {
                     </button>
                   </>
                 ) : (
-                  <button
-                    onClick={() => updateCustomerStatus(selectedCustomer.id, 'ACTIVE')}
-                    disabled={updatingStatus}
-                    className="flex-1 px-4 py-2.5 bg-green-500 text-white rounded-xl hover:bg-green-600 transition flex items-center justify-center gap-2 shadow-lg shadow-green-500/25 disabled:opacity-50"
-                  >
-                    {updatingStatus ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <>
-                        <UserPlusIcon size={16} />
-                        Activate
-                      </>
-                    )}
-                  </button>
+                  <>
+                    <button
+                      onClick={() => updateCustomerStatus(selectedCustomer.id, 'ACTIVE')}
+                      disabled={updatingStatus}
+                      className="flex-1 px-4 py-2.5 bg-green-500 text-white rounded-xl hover:bg-green-600 transition flex items-center justify-center gap-2 shadow-lg shadow-green-500/25 disabled:opacity-50"
+                    >
+                      {updatingStatus ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <>
+                          <UserPlusIcon size={16} />
+                          Activate
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBlockReason('');
+                        setBlockError('');
+                        setBlockOpenReasons([]);
+                        setBlockModalCustomer(selectedCustomer);
+                      }}
+                      disabled={updatingStatus}
+                      className="flex-1 px-4 py-2.5 bg-gradient-to-r from-orange-500 to-amber-600 text-white rounded-xl hover:from-orange-600 hover:to-amber-700 transition flex items-center justify-center gap-2 font-medium shadow-lg shadow-orange-500/25 disabled:opacity-50"
+                    >
+                      <UserMinus size={16} />
+                      Block
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -1775,10 +1937,144 @@ const Drivers = () => {
       </div>
 
       {/* Customer Modal */}
-      {showCustomerModal && <CustomerModal />}
+      {showCustomerModal && CustomerModal()}
 
       {/* Wallet Transactions Modal */}
-      {showWalletModal && <WalletModal />}
+      {showWalletModal && WalletModal()}
+
+      {/* Block Customer Modal */}
+      {blockModalCustomer && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onMouseDown={() => !blockSubmitting && setBlockModalCustomer(null)}
+        >
+          <form
+            onSubmit={handleBlockCustomerSubmit}
+            className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Block Customer</h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {blockModalCustomer.full_name || blockModalCustomer.email || blockModalCustomer.id}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !blockSubmitting && setBlockModalCustomer(null)}
+                className="p-2 hover:bg-gray-100 rounded-xl transition"
+              >
+                <X className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+
+            {blockError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                <p className="font-semibold">{blockError}</p>
+                {blockOpenReasons.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {blockOpenReasons.map((r) => (
+                      <span key={r} className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-red-700 ring-1 ring-red-200">
+                        {r.replaceAll('_', ' ')}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <label className="block text-xs font-semibold text-gray-700">
+              Internal block reason (5–500 chars) *
+              <textarea
+                required
+                minLength={5}
+                maxLength={500}
+                rows={3}
+                value={blockReason}
+                onChange={(e) => setBlockReason(e.target.value)}
+                placeholder="Explain why this customer account is being blocked..."
+                className="mt-1.5 w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+              />
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={blockSubmitting}
+                onClick={() => setBlockModalCustomer(null)}
+                className="px-4 py-2 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={blockSubmitting}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 text-white text-sm font-semibold hover:from-orange-600 hover:to-amber-700 transition flex items-center gap-2 shadow-lg shadow-orange-500/25 disabled:opacity-50"
+              >
+                {blockSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                Confirm Block
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Customer Wallet Adjustment Modal */}
+      {walletAdjustmentCustomer && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto"
+          onMouseDown={() => setWalletAdjustmentCustomer(null)}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-6"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-4 mb-4">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Customer Wallet Adjustment</h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {walletAdjustmentCustomer.full_name || walletAdjustmentCustomer.email || walletAdjustmentCustomer.id} · Current balance:{' '}
+                  <strong>{formatCurrency(walletAdjustmentCustomer.wallet_balance)}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWalletAdjustmentCustomer(null)}
+                className="p-2 hover:bg-gray-100 rounded-xl transition"
+              >
+                <X className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+            <CustomerWalletAdjustmentForm
+              customer={walletAdjustmentCustomer}
+              authenticatedRequest={authenticatedRequest}
+              onCancel={() => setWalletAdjustmentCustomer(null)}
+              onSuccess={(res) => {
+                const newBalance = res.wallet_balance;
+                setCustomers((prev) =>
+                  prev.map((c) =>
+                    c.id === walletAdjustmentCustomer.id ? { ...c, wallet_balance: newBalance } : c,
+                  ),
+                );
+                setSelectedCustomer((prev) =>
+                  prev && prev.id === walletAdjustmentCustomer.id
+                    ? { ...prev, wallet_balance: newBalance }
+                    : prev,
+                );
+                setSelectedCustomerForWallet((prev) =>
+                  prev && prev.id === walletAdjustmentCustomer.id
+                    ? { ...prev, wallet_balance: newBalance }
+                    : prev,
+                );
+                if (showWalletModal && selectedCustomerForWallet?.id === walletAdjustmentCustomer.id) {
+                  fetchWalletTransactions(walletAdjustmentCustomer.id);
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* CSS Animations */}
       <style>{`
