@@ -44,6 +44,8 @@ const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew
 const API_CONFIG = {
   SESSIONS_API: `${API_BASE_URL}/api/v1/cpo/charging-sessions`,
   SESSION_DETAIL_API: (sessionId) => `${API_BASE_URL}/api/v1/cpo/charging-sessions/${sessionId}`,
+  SESSION_DEBIT_NOTE_API: (sessionId, noteId) => `${API_BASE_URL}/api/v1/cpo/charging-sessions/${sessionId}/debit-notes/${noteId}`,
+  SESSION_CREDIT_NOTE_API: (sessionId, noteId) => `${API_BASE_URL}/api/v1/cpo/charging-sessions/${sessionId}/credit-notes/${noteId}`,
   SESSION_CLOSE_API: (sessionId) => `${API_BASE_URL}/api/v1/cpo/charging-sessions/${sessionId}/close`,
   LIVE_SESSIONS_SSE: `${API_BASE_URL}/api/v1/cpo/operations/live-sessions`,
   USER_INFO_API: `${API_BASE_URL}/api/v1/auth/me`,
@@ -446,8 +448,58 @@ const SocBatteryDisplay = ({ initialSoc, finalSoc, isOngoing }) => {
 // ==========================================================================
 // SessionDetailModal
 // ==========================================================================
-const SessionDetailModal = ({ session, loading, error, closeError, closingSession, onClose, onCloseSession }) => {
+const SessionDetailModal = ({ session, loading, error, closeError, closingSession, onClose, onCloseSession, authenticatedRequest }) => {
+  const [noteDownloadingId, setNoteDownloadingId] = useState(null);
+  const [noteDownloadError, setNoteDownloadError] = useState('');
+
   if (!session) return null;
+
+  const sessionId = session.id || session.session_id;
+  const debitNotes = Array.isArray(session.debit_notes) ? session.debit_notes : [];
+  const creditNotes = Array.isArray(session.credit_notes) ? session.credit_notes : [];
+
+  const handleDownloadNote = async (kind, note) => {
+    if (!authenticatedRequest || !sessionId || !note?.id) return;
+    setNoteDownloadingId(note.id);
+    setNoteDownloadError('');
+    try {
+      const url = kind === 'credit'
+        ? API_CONFIG.SESSION_CREDIT_NOTE_API(sessionId, note.id)
+        : API_CONFIG.SESSION_DEBIT_NOTE_API(sessionId, note.id);
+      const res = await authenticatedRequest(url, { method: 'GET' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const code = body?.error?.code;
+        if (res.status === 404) {
+          throw new Error(kind === 'credit' ? 'Credit note not found.' : 'Debit note not found.');
+        }
+        if (res.status === 409) {
+          throw new Error(
+            code?.includes('pending')
+              ? 'Still being prepared. Try again in a minute.'
+              : 'Not available. Contact platform support.'
+          );
+        }
+        if (res.status === 503) {
+          throw new Error('Could not get the file just now. Try again.');
+        }
+        throw new Error(body?.error?.message || body?.message || 'Download failed.');
+      }
+      const blob = await res.blob();
+      const objUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = `${(note.number || `${kind}-note-${note.id}`).replace(/[^\w.-]+/g, '_')}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(objUrl);
+    } catch (err) {
+      setNoteDownloadError(err.message || 'Could not download note.');
+    } finally {
+      setNoteDownloadingId(null);
+    }
+  };
 
   const isOngoing = isOngoingStatus(session.status) || session.status === 'ACTIVE' || session.status === 'STOP_PENDING';
   const isClosable = isOngoing && !session.close && !loading && !error;
@@ -783,6 +835,55 @@ const SessionDetailModal = ({ session, loading, error, closeError, closingSessio
                   ) : (
                     <p className="text-sm text-slate-600">Close information is available for this session.</p>
                   )}
+                </section>
+              )}
+
+              {(debitNotes.length > 0 || creditNotes.length > 0) && (
+                <section className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                    GST Debit &amp; Credit Notes
+                  </h4>
+                  {noteDownloadError && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                      {noteDownloadError}
+                    </div>
+                  )}
+                  <div className="space-y-2">
+                    {[
+                      ...debitNotes.map((n) => ({ kind: 'debit', label: 'Debit note', note: n })),
+                      ...creditNotes.map((n) => ({ kind: 'credit', label: 'Credit note', note: n })),
+                    ].map(({ kind, label, note }) => (
+                      <div
+                        key={`${kind}-${note.id}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm"
+                      >
+                        <div>
+                          <p className="font-semibold text-slate-800">
+                            {label} {note.number || ''} · ₹{Number(note.total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {note.invoice_number ? `Invoice: ${note.invoice_number} · ` : ''}
+                            {note.status === 'READY'
+                              ? 'Ready to download'
+                              : note.status === 'PREPARING'
+                                ? `${label} is being prepared`
+                                : `${label} not available. Contact platform support.`}
+                          </p>
+                        </div>
+                        {note.status === 'READY' && (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadNote(kind, note)}
+                            disabled={noteDownloadingId === note.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                          >
+                            <Download size={13} />
+                            {noteDownloadingId === note.id ? 'Downloading…' : 'Download PDF'}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </section>
               )}
 
@@ -3071,6 +3172,7 @@ const Sessions = ({ forceCowMode = false }) => {
           closingSession={closingSession}
           onClose={closeDetailModal}
           onCloseSession={closeSession}
+          authenticatedRequest={authenticatedRequest}
         />
       )}
       {showTraceModal && (

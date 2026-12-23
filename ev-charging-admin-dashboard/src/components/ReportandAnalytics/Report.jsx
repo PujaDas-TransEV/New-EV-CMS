@@ -1237,9 +1237,11 @@ import {
   Download,
   Calendar as CalendarIcon4,
   Mail as MailIcon,
-  MapPin as MapPinIcon
+  MapPin as MapPinIcon,
+  BarChart3
 } from 'lucide-react';
 import Sidebar from '../Sidebar/Sidebar';
+import CpoAnalytics from '../Analytics/CpoAnalytics';
 
 // ============================================================================
 // API Configuration
@@ -1291,7 +1293,9 @@ const ReportsAnalytics = () => {
   const [success, setSuccess] = useState('');
 
   // Report State
-  const [selectedReportType, setSelectedReportType] = useState('chargers');
+  const [selectedReportType, setSelectedReportType] = useState(
+    location.state?.reportType || 'chargers'
+  );
   const [showFilters, setShowFilters] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -1319,7 +1323,8 @@ const ReportsAnalytics = () => {
     { id: 'chargers', label: 'Chargers', icon: Zap,          color: 'blue',   bgColor: 'bg-blue-50',   textColor: 'text-blue-600',   borderColor: 'border-blue-500' },
     { id: 'vehicles', label: 'Vehicles', icon: Car,          color: 'green',  bgColor: 'bg-green-50',  textColor: 'text-green-600',  borderColor: 'border-green-500' },
     { id: 'drivers',  label: 'Drivers',  icon: Users,        color: 'purple', bgColor: 'bg-purple-50', textColor: 'text-purple-600', borderColor: 'border-purple-500' },
-    { id: 'revenue',  label: 'Revenue',  icon: IndianRupee,  color: 'yellow', bgColor: 'bg-yellow-50', textColor: 'text-yellow-600', borderColor: 'border-yellow-500' }
+    { id: 'revenue',  label: 'Revenue',  icon: IndianRupee,  color: 'yellow', bgColor: 'bg-yellow-50', textColor: 'text-yellow-600', borderColor: 'border-yellow-500' },
+    { id: 'analytics', label: isCowMode ? 'CoW Analytics' : 'CPO Analytics', icon: BarChart3, color: 'emerald', bgColor: 'bg-emerald-50', textColor: 'text-emerald-700', borderColor: 'border-emerald-500' }
   ];
 
   // ============================================================================
@@ -1522,6 +1527,10 @@ const ReportsAnalytics = () => {
   // Fetch Data from API
   // ============================================================================
   const fetchData = useCallback(async (type, overrideDate) => {
+    if (type === 'analytics') {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
 
@@ -1634,12 +1643,59 @@ const ReportsAnalytics = () => {
       const reportLabel = reportType?.label || selectedReportType;
       const dateStr = selectedDateStr || new Date().toISOString().split('T')[0];
 
+      // Primary server download: GET /api/v1/cpo/reports/{report}/download
+      const params = new URLSearchParams();
+      if (selectedDateStr) {
+        params.set('from', selectedDateStr);
+        params.set('to', selectedDateStr);
+      }
+      if (selectedReportType === 'chargers' && usageScopeFilter !== 'all') {
+        params.set('usage_scope', usageScopeFilter);
+      }
+      const qs = params.toString();
+      const downloadUrl = `${API_BASE_URL}/api/v1/cpo/reports/${encodeURIComponent(selectedReportType)}/download${qs ? `?${qs}` : ''}`;
+
+      const apiRes = await authenticatedRequest(downloadUrl, { method: 'GET' });
+      if (apiRes.ok) {
+        const blob = await apiRes.blob();
+        const disposition = apiRes.headers.get('content-disposition') || '';
+        const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)"?/i);
+        const contentType = apiRes.headers.get('content-type') || '';
+        const ext = contentType.includes('pdf')
+          ? 'pdf'
+          : contentType.includes('spreadsheet') || contentType.includes('excel')
+            ? 'xlsx'
+            : 'csv';
+        const filename = match?.[1] ? decodeURIComponent(match[1]) : `${reportLabel}_${dateStr}.${ext}`;
+
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+
+        setSuccess(`${reportLabel} report for ${dateStr} downloaded successfully!`);
+        setTimeout(() => setSuccess(''), 5000);
+        return;
+      }
+
+      if (apiRes.status === 403) {
+        const errBody = await apiRes.json().catch(() => ({}));
+        setError(errBody?.error?.message || errBody?.message || 'You do not have permission to download this report.');
+        setTimeout(() => setError(''), 5000);
+        return;
+      }
+
+      // Fallback to client-side CSV when server report endpoint returns 404/unsupported
       const dataToDownload = filteredData;
 
       if (!dataToDownload || dataToDownload.length === 0) {
-        setError('No data available for the selected date');
+        const errBody = await apiRes.json().catch(() => ({}));
+        setError(errBody?.error?.message || errBody?.message || 'No data available for the selected date');
         setTimeout(() => setError(''), 5000);
-        setIsDownloading(false);
         return;
       }
 
@@ -1691,6 +1747,12 @@ const ReportsAnalytics = () => {
     fetchData(selectedReportType);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, navigate]);
+
+  useEffect(() => {
+    if (location.state?.reportType) {
+      setSelectedReportType(location.state.reportType);
+    }
+  }, [location.state?.reportType]);
 
   useEffect(() => {
     setUsageScopeFilter('all');
@@ -1923,6 +1985,7 @@ const ReportsAnalytics = () => {
                   );
                 })}
               </div>
+              {selectedReportType !== 'analytics' && (
               <div className="ml-auto flex items-center gap-2">
                 {/* Calendar Date Picker */}
                 <div className="relative">
@@ -1995,9 +2058,10 @@ const ReportsAnalytics = () => {
                   <ChevronDown size={12} className={showFilters ? 'rotate-180' : ''} />
                 </button>
               </div>
+              )}
             </div>
 
-            {showFilters && (
+            {showFilters && selectedReportType !== 'analytics' && (
               <div className="mt-4 pt-4 border-t border-gray-100">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
@@ -2054,7 +2118,11 @@ const ReportsAnalytics = () => {
             )}
           </div>
 
-          {/* Stats Cards */}
+          {/* Stats Cards or Integrated CPO Analytics */}
+          {selectedReportType === 'analytics' ? (
+            <CpoAnalytics mode={isCowMode ? 'cow' : 'cms'} embedded />
+          ) : (
+            <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             {reportTypes.filter(type => type.id === selectedReportType).map((type) => {
               const data = selectedStats;
@@ -2359,6 +2427,8 @@ const ReportsAnalytics = () => {
               </div>
             </div>
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>
