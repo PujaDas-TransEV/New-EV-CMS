@@ -6,6 +6,7 @@ import {
   Car,
   CheckCircle2,
   ClipboardList,
+  Download,
   Loader2,
   MapPin,
   RefreshCw,
@@ -148,6 +149,50 @@ export default function CowRoamingBookings() {
   const [reassignReason, setReassignReason] = useState('');
   const [actionSaving, setActionSaving] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [noteDownloadingId, setNoteDownloadingId] = useState(null);
+
+  const handleDownloadBookingNote = async (bookingId, kind, note) => {
+    if (!bookingId || !note?.id) return;
+    setNoteDownloadingId(note.id);
+    setActionError('');
+    try {
+      const endpoint = kind === 'credit'
+        ? `${ROAMING_API}/bookings/${bookingId}/credit-notes/${note.id}`
+        : `${ROAMING_API}/bookings/${bookingId}/debit-notes/${note.id}`;
+      const res = await authenticatedRequest(endpoint, { method: 'GET' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const code = body?.error?.code;
+        if (res.status === 404) {
+          throw new Error(kind === 'credit' ? 'Credit note not found.' : 'Debit note not found.');
+        }
+        if (res.status === 409) {
+          throw new Error(
+            code?.includes('pending')
+              ? 'Still being prepared. Try again in a minute.'
+              : 'Not available. Contact platform support.'
+          );
+        }
+        if (res.status === 503) {
+          throw new Error('Could not get the file just now. Try again.');
+        }
+        throw new Error(body?.error?.message || body?.message || 'Could not download note.');
+      }
+      const blob = await res.blob();
+      const objUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = `${(note.number || `${kind}-note-${note.id}`).replace(/[^\w.-]+/g, '_')}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(objUrl);
+    } catch (err) {
+      setActionError(err.message || 'Could not download note.');
+    } finally {
+      setNoteDownloadingId(null);
+    }
+  };
 
   // Cancel modal
   const [cancelModal, setCancelModal] = useState(null);
@@ -923,6 +968,40 @@ export default function CowRoamingBookings() {
                   )}
                   {selectedBooking.late_debits?.length > 0 && (
                     <p className="mt-2 text-xs text-amber-700">{selectedBooking.late_debits.length} late debit(s)</p>
+                  )}
+                  {(selectedBooking.bill?.debit_notes?.length > 0 || selectedBooking.bill?.credit_notes?.length > 0) && (
+                    <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-2.5">
+                      {[
+                        ...(selectedBooking.bill?.debit_notes || []).map((n) => ({ kind: 'debit', label: 'Debit note', note: n })),
+                        ...(selectedBooking.bill?.credit_notes || []).map((n) => ({ kind: 'credit', label: 'Credit note', note: n })),
+                      ].map(({ kind, label, note }) => (
+                        <div key={`${kind}-${note.id}`} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs">
+                          <div>
+                            <p className="font-semibold text-slate-800">
+                              {label} {note.number || ''} · {formatMoney(note.total)}
+                            </p>
+                            {note.status !== 'READY' && (
+                              <p className="text-[11px] text-slate-500">
+                                {note.status === 'PREPARING'
+                                  ? `${label} is being prepared`
+                                  : `${label} not available. Contact platform support.`}
+                              </p>
+                            )}
+                          </div>
+                          {note.status === 'READY' && (
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadBookingNote(selectedBooking.id, kind, note)}
+                              disabled={noteDownloadingId === note.id}
+                              className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                            >
+                              <Download size={12} />
+                              {noteDownloadingId === note.id ? 'Downloading…' : 'Download'}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
