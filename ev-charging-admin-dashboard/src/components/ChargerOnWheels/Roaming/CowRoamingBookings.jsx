@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   BarChart3,
@@ -322,7 +323,8 @@ export default function CowRoamingBookings() {
     if (activeTab === 'offers') loadOfferCounts();
   }, [activeTab, loadOfferCounts]);
 
-  const openBookingDetail = async (bookingId) => {
+  const [searchParams] = useSearchParams();
+  const openBookingDetail = useCallback(async (bookingId) => {
     setDetailLoading(true);
     setDetailError('');
     setNotice('');
@@ -335,7 +337,14 @@ export default function CowRoamingBookings() {
     } finally {
       setDetailLoading(false);
     }
-  };
+  }, [authenticatedRequest]);
+
+  useEffect(() => {
+    const requestedBookingId = searchParams.get('booking_id');
+    if (requestedBookingId && selectedBooking?.id !== requestedBookingId) {
+      openBookingDetail(requestedBookingId);
+    }
+  }, [searchParams, openBookingDetail, selectedBooking?.id]);
 
   const openVanChoicesModal = async (mode, booking) => {
     setVanActionModal({ mode, booking });

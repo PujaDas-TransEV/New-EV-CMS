@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  AlertTriangle,
   BatteryCharging,
   Building,
   Link2,
@@ -85,12 +86,36 @@ export const formatCowDate = (value) => {
       });
 };
 
+export const formatBookingChargerOfflineAlert = (event) => {
+  const data = event?.data || event || {};
+  const rawSince = data.offline_since || event?.occurred_at;
+  let istTime = '';
+  if (rawSince) {
+    const d = new Date(rawSince);
+    if (!Number.isNaN(d.getTime())) {
+      istTime = d.toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    }
+  }
+  const sincePart = istTime ? ` since ${istTime}` : '';
+  if (data.reason === 'DRIVER_SAYS_NOT_WORKING') {
+    return `The Driver says the van charger does not work${istTime ? ` (since ${istTime})` : ''}. Call the Driver, give the booking to another van, or cancel it free.`;
+  }
+  return `Van charger offline${sincePart}. Call the Driver, give the booking to another van, or cancel it free.`;
+};
+
 export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs: pageTabs = [], action, children }) {
   const tabs = revenue ? revenueCowTabs : pageTabs;
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { authenticatedRequest, user, logout } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef(null);
+  const [offlineAlert, setOfflineAlert] = useState(null);
+  const dismissedAlertIdsRef = useRef(new Set());
 
   useEffect(() => {
     const handleOutside = (event) => {
@@ -101,6 +126,34 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
+
+  useEffect(() => {
+    if (revenue || !authenticatedRequest) return undefined;
+    let active = true;
+    const pollOfflineEvents = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await authenticatedRequest(`${CPO_API}/operations/events?limit=15`, { method: 'GET' });
+        if (!res.ok || !active) return;
+        const body = await res.json().catch(() => ({}));
+        const events = Array.isArray(body?.events) ? body.events : Array.isArray(body?.items) ? body.items : Array.isArray(body?.data) ? body.data : [];
+        const match = events.find(
+          (ev) => ev?.type === 'cow.booking_charger_offline' && ev?.id && !dismissedAlertIdsRef.current.has(ev.id)
+        );
+        if (active && match) {
+          setOfflineAlert(match);
+        }
+      } catch {
+        // non-blocking live alert poll
+      }
+    };
+    pollOfflineEvents();
+    const timer = setInterval(pollOfflineEvents, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [authenticatedRequest, revenue]);
 
   return (
     <div className="flex min-h-screen bg-slate-50">
@@ -193,7 +246,39 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
             </div>
           </nav>
         )}
-        <div className="mx-auto max-w-[1500px] p-5 sm:p-8">{children}</div>
+        <div className="mx-auto max-w-[1500px] p-5 sm:p-8">
+          {offlineAlert && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 shadow-sm">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle size={18} className="mt-0.5 shrink-0 text-rose-600" />
+                <div>
+                  <p className="font-semibold">{formatBookingChargerOfflineAlert(offlineAlert)}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                {(offlineAlert.data?.booking_id || offlineAlert.booking_id) && (
+                  <Link
+                    to={`/charger-on-wheels/roaming-bookings?booking_id=${offlineAlert.data?.booking_id || offlineAlert.booking_id}`}
+                    className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                  >
+                    Open booking →
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (offlineAlert.id) dismissedAlertIdsRef.current.add(offlineAlert.id);
+                    setOfflineAlert(null);
+                  }}
+                  className="text-xs font-semibold text-rose-700 hover:underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+          {children}
+        </div>
       </main>
     </div>
   );

@@ -4,7 +4,7 @@ import React, {
   useCallback
 } from 'react';
 
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../Authentication/AuthContext';
 
 import {
@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 
 import Sidebar from '../../Sidebar/Sidebar';
+import { formatBookingChargerOfflineAlert } from '../../ChargerOnWheels/CowShared';
 
 const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL ||
@@ -1295,7 +1296,21 @@ const ChargersAndSessions = ({ forceCowMode = false }) => {
                           <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">{event.type || 'Unknown'}</span>
                         </td>
                         <td className="px-4 py-2 text-xs text-gray-700">
-                          {event.resource_type || 'N/A'}: {event.resource_id || 'N/A'}
+                          {event.type === 'cow.booking_charger_offline' ? (
+                            <div className="space-y-1">
+                              <p className="font-medium text-rose-700">{formatBookingChargerOfflineAlert(event)}</p>
+                              {(event.data?.booking_id || event.resource_id) && (
+                                <Link
+                                  to={`/charger-on-wheels/roaming-bookings?booking_id=${event.data?.booking_id || event.resource_id}`}
+                                  className="inline-block font-semibold text-emerald-700 hover:underline"
+                                >
+                                  Open booking →
+                                </Link>
+                              )}
+                            </div>
+                          ) : (
+                            <>{event.resource_type || 'N/A'}: {event.resource_id || 'N/A'}</>
+                          )}
                         </td>
                         <td className="px-4 py-2 text-xs text-gray-500">
                           {event.occurred_at ? new Date(event.occurred_at).toLocaleString() : 'N/A'}
