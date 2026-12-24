@@ -51,6 +51,9 @@ export const NOT_READY_REASONS = {
   unit_not_active: { show: 'Unit is not active', fix: 'Activate the CoW unit' },
   no_driver_assigned: { show: 'No driver assigned', fix: 'Assign an active driver to the unit' },
   driver_not_on_shift: { show: 'Driver is not on duty', fix: 'Driver starts a shift in the app' },
+  charger_offline: { show: 'Charger offline', fix: 'Offline for 5 minutes, or never connected. Comes back by itself when the charger reconnects' },
+  charger_check_needed: { show: 'Waiting for the Driver to confirm the charger', fix: 'Offline, and the Driver has not confirmed the charger in time' },
+  charger_not_working: { show: 'Driver says the charger does not work', fix: 'The Driver answered No in the Driver app' },
 };
 
 export const humanizeCode = (code) => {
@@ -411,7 +414,7 @@ export default function CowVanBoard() {
                   dot: 'bg-slate-400',
                 };
                 const reasonMeta = van.state === 'NOT_READY' && van.reason
-                  ? (NOT_READY_REASONS[van.reason] || { show: humanizeCode(van.reason), fix: '' })
+                  ? (NOT_READY_REASONS[van.reason] || { show: 'Not ready', fix: '' })
                   : null;
                 const offerCountdown = van.state === 'OFFER_WAITING' ? formatCountdown(van.offer_expires_at, nowMs) : null;
                 const sinceStr = van.state_since ? formatIstTime(van.state_since) : null;

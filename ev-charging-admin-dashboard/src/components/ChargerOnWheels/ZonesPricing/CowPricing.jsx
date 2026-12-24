@@ -43,6 +43,16 @@ const ROAMING_SETTING_FIELDS = [
   { key: 'customer_lookups', label: 'Customer lookup limit', type: 'number', placeholder: 'e.g. 10' },
   { key: 'customer_lookup_window_minutes', label: 'Lookup window (min)', type: 'number', placeholder: 'e.g. 60' },
   { key: 'multi_offer_max_vans', label: 'Multi-offer max vans', type: 'number', placeholder: 'e.g. 3' },
+  { key: 'chargers_can_go_offline', label: 'Van chargers can go offline', type: 'boolean' },
+  {
+    key: 'charger_check_minutes',
+    label: 'Ask the Driver again after (minutes)',
+    type: 'number',
+    placeholder: '5 to 30 (default 30)',
+    min: 5,
+    max: 30,
+    requiresTruthyKey: 'chargers_can_go_offline',
+  },
 ];
 
 const blankSettingsForm = () => ({
@@ -59,6 +69,8 @@ const blankSettingsForm = () => ({
   customer_lookups: '',
   customer_lookup_window_minutes: '',
   multi_offer_max_vans: '',
+  chargers_can_go_offline: '',
+  charger_check_minutes: '',
 });
 
 const formatMoney = (value) => {
@@ -710,6 +722,18 @@ export default function CowPricing({ revenue = false }) {
     setError('');
     setNotice('');
     try {
+      const checkMinutesRaw = settingsForm.charger_check_minutes;
+      const offlineSwitchOn = settingsForm.chargers_can_go_offline === 'true'
+        || (settingsForm.chargers_can_go_offline === '' && settingsModal.effective?.chargers_can_go_offline?.value === true);
+      if (offlineSwitchOn && checkMinutesRaw !== '' && checkMinutesRaw !== null && checkMinutesRaw !== undefined) {
+        const mins = Number(checkMinutesRaw);
+        if (!Number.isInteger(mins) || mins < 5 || mins > 30) {
+          setError('Ask the Driver again after (minutes) must be a whole number between 5 and 30.');
+          setSaving(false);
+          return;
+        }
+      }
+
       const payload = {};
       if (settingsModal.row?.version != null && settingsForm.expected_version !== '') {
         payload.expected_version = Number(settingsForm.expected_version);
@@ -1711,13 +1735,19 @@ export default function CowPricing({ revenue = false }) {
               </label>
             )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {ROAMING_SETTING_FIELDS.map(({ key, label, type, placeholder }) => {
+              {ROAMING_SETTING_FIELDS.map(({ key, label, type, placeholder, min, max, requiresTruthyKey }) => {
                 const eff = settingsModal.effective?.[key];
                 const effLabel = eff?.value === null || eff?.value === undefined
                   ? '—'
                   : typeof eff.value === 'boolean'
                     ? (eff.value ? 'Enabled' : 'Disabled')
                     : String(eff.value);
+                if (requiresTruthyKey) {
+                  const parentFormVal = settingsForm[requiresTruthyKey];
+                  const parentEffVal = settingsModal.effective?.[requiresTruthyKey]?.value;
+                  const parentIsOn = parentFormVal === 'true' || (parentFormVal === '' && parentEffVal === true);
+                  if (!parentIsOn) return null;
+                }
                 return (
                   <label key={key} className="text-xs font-semibold text-slate-600">
                     <span>{label}</span>
@@ -1735,6 +1765,8 @@ export default function CowPricing({ revenue = false }) {
                       <input
                         type={type}
                         step={type === 'number' ? '1' : undefined}
+                        min={min}
+                        max={max}
                         value={settingsForm[key]}
                         placeholder={placeholder || `Default: ${effLabel}`}
                         onChange={(e) => setSettingsForm((c) => ({ ...c, [key]: e.target.value }))}
