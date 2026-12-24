@@ -1,17 +1,23 @@
-import React, { useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Activity,
   BatteryCharging,
+  Building,
   Link2,
+  LogOut,
   MapPinned,
+  Settings,
+  Ticket,
   Truck,
   Settings2,
+  User,
   UsersRound,
   X,
   Zap,
 } from 'lucide-react';
 import Sidebar from '../Sidebar/Sidebar';
+import { useAuth } from '../Authentication/AuthContext';
 
 export const CPO_API =
   `${process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew.transev.site'}/api/v1/cpo`;
@@ -81,6 +87,21 @@ export const formatCowDate = (value) => {
 
 export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs: pageTabs = [], action, children }) {
   const tabs = revenue ? revenueCowTabs : pageTabs;
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutside = (event) => {
+      if (settingsRef.current && !settingsRef.current.contains(event.target)) {
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
   return (
     <div className="flex min-h-screen bg-slate-50">
       <Sidebar />
@@ -94,11 +115,58 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
               <h1 className="mt-1 text-2xl font-bold text-slate-900">{title}</h1>
               <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
             </div>
-            {action && (
-              <div className="flex shrink-0 items-center gap-2">
-                {action}
+            <div className="flex shrink-0 items-center gap-2">
+              {action}
+              <div className="relative" ref={settingsRef}>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen((prev) => !prev)}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                  aria-label="Settings menu"
+                  title="Settings"
+                >
+                  <Settings size={18} />
+                </button>
+                {settingsOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-white shadow-2xl">
+                    <div className="border-b border-slate-800 bg-slate-900 px-4 py-3.5">
+                      <p className="truncate text-sm font-semibold">{user?.name || user?.full_name || 'CPO User'}</p>
+                      <p className="truncate text-xs text-slate-400">{user?.email || ''}</p>
+                    </div>
+                    <div className="p-1.5 text-sm">
+                      <button
+                        type="button"
+                        onClick={() => { setSettingsOpen(false); navigate('/profile', { state: { fromCow: true } }); }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-slate-200 hover:bg-slate-800"
+                      >
+                        <User size={15} className="text-emerald-400" /> Profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setSettingsOpen(false); navigate('/organization', { state: { fromCow: true } }); }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-slate-200 hover:bg-slate-800"
+                      >
+                        <Building size={15} className="text-emerald-400" /> Organization
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setSettingsOpen(false); navigate('/support-ticket', { state: { fromCow: true } }); }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-slate-200 hover:bg-slate-800"
+                      >
+                        <Ticket size={15} className="text-emerald-400" /> Support Tickets
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => { setSettingsOpen(false); await logout(); }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-rose-400 hover:bg-slate-800"
+                      >
+                        <LogOut size={15} /> Sign Out
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </header>
         {tabs.length > 0 && (
