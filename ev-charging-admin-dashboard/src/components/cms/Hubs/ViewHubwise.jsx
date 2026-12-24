@@ -672,7 +672,9 @@ const HubDetails = () => {
       'OFFLINE': 'bg-gray-100 text-gray-800 border-gray-200',
       'ACTIVE': 'bg-green-100 text-green-800 border-green-200',
       'INACTIVE': 'bg-red-100 text-red-800 border-red-200',
-      'UNDER_MAINTENANCE': 'bg-orange-100 text-orange-800 border-orange-200',
+      'SUSPENDED': 'bg-amber-100 text-amber-800 border-amber-200',
+      'UNDERMAINTENANCE': 'bg-orange-100 text-orange-800 border-orange-200',
+      'DECOMMISSIONED': 'bg-slate-200 text-slate-700 border-slate-300',
     };
     return colors[status] || 'bg-gray-100 text-gray-800 border-gray-200';
   };
@@ -689,8 +691,11 @@ const HubDetails = () => {
       case 'FAULTED':
       case 'UNAVAILABLE':
         return <AlertCircle className="w-3 h-3" />;
-      case 'UNDER_MAINTENANCE':
+      case 'UNDERMAINTENANCE':
         return <Wrench className="w-3 h-3" />;
+      case 'SUSPENDED':
+      case 'DECOMMISSIONED':
+        return <AlertCircle className="w-3 h-3" />;
       default:
         return <Clock className="w-3 h-3" />;
     }
@@ -699,7 +704,9 @@ const HubDetails = () => {
   const statusOptions = [
     { value: 'ACTIVE', label: 'Active' },
     { value: 'INACTIVE', label: 'Inactive' },
-    { value: 'UNDER_MAINTENANCE', label: 'Under Maintenance' },
+    { value: 'SUSPENDED', label: 'Suspended' },
+    { value: 'UNDERMAINTENANCE', label: 'Under Maintenance' },
+    { value: 'DECOMMISSIONED', label: 'Decommissioned' },
   ];
 
   // ---- MENUS ---------------------------------------------------------------

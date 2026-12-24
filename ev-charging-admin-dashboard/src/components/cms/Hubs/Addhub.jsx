@@ -851,7 +851,9 @@ const AddHub = () => {
       'FAULTED': 'bg-red-100 text-red-800 border-red-200',
       'OFFLINE': 'bg-gray-100 text-gray-800 border-gray-200',
       'INACTIVE': 'bg-red-100 text-red-800 border-red-200',
-      'UNDER_MAINTENANCE': 'bg-orange-100 text-orange-800 border-orange-200',
+      'SUSPENDED': 'bg-amber-100 text-amber-800 border-amber-200',
+      'UNDERMAINTENANCE': 'bg-orange-100 text-orange-800 border-orange-200',
+      'DECOMMISSIONED': 'bg-slate-200 text-slate-700 border-slate-300',
       'PENDING': 'bg-yellow-100 text-yellow-800 border-yellow-200'
     };
     return colors[status] || 'bg-gray-100 text-gray-800 border-gray-200';
@@ -869,7 +871,7 @@ const AddHub = () => {
       case 'FAULTED':
       case 'UNAVAILABLE':
         return <AlertCircle className="w-3 h-3" />;
-      case 'UNDER_MAINTENANCE':
+      case 'UNDERMAINTENANCE':
         return <Wrench className="w-3 h-3" />;
       case 'PREPARING':
         return <ClockIcon className="w-3 h-3" />;

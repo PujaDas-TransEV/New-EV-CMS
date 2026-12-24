@@ -138,10 +138,12 @@ import {
   Edit2,
   Save as SaveIcon,
   AppWindow,
+  History,
   Smartphone as SmartphoneIcon,
   RefreshCw as RefreshIcon
 } from 'lucide-react';
 import Sidebar from '../Sidebar/Sidebar';
+import CpoActivityLog from '../ActivityLog/CpoActivityLog';
 import {
   CustomerBlockControls,
   CustomerWalletAdjustmentForm,
@@ -517,9 +519,15 @@ const WalletSettings = () => {
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
                 {/* <AppWindow size={24} className="text-blue-600" /> */}
-                <h1 className="text-2xl font-bold text-gray-800">App Management</h1>
+                <h1 className="text-2xl font-bold text-gray-800">System Management</h1>
                 <span className="text-gray-300 text-xl">/</span>
-                <span className="text-sm text-blue-600 font-medium mt-1">Wallet Settings</span>
+                <span className="text-sm text-blue-600 font-medium mt-1">
+                  {activeWalletTab === 'activity-log'
+                    ? 'Activity Log'
+                    : activeWalletTab === 'customer-adjustments'
+                      ? 'Customer Wallet & Account'
+                      : 'Wallet Settings'}
+                </span>
               </div>
             </div>
             
@@ -575,11 +583,25 @@ const WalletSettings = () => {
               <WalletIcon size={18} />
               Customer Wallet & Account
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveWalletTab('activity-log')}
+              className={`flex items-center gap-2 px-5 py-4 rounded-t-xl text-sm font-medium transition ${
+                activeWalletTab === 'activity-log'
+                  ? 'bg-blue-50 text-blue-600 border-b-2 border-blue-600'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <History size={18} />
+              Activity Log
+            </button>
           </div>
         </div>
 
         {/* MAIN CONTENT */}
-        {activeWalletTab === 'customer-adjustments' ? (
+        {activeWalletTab === 'activity-log' ? (
+          <CpoActivityLog embedded />
+        ) : activeWalletTab === 'customer-adjustments' ? (
           <div className="p-6 max-w-5xl mx-auto space-y-6">
             <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-blue-200 rounded-2xl p-6 shadow-sm">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
