@@ -19,7 +19,6 @@ import {
   Loader2,
   Tag,
   Layers,
-  Receipt,
   BarChart,
   Zap,
   Calendar,
@@ -31,7 +30,6 @@ import {
   Globe,
   CalendarDays,
   Info,
-  DollarSign,
   Gauge,
   RefreshCw,
   Infinity,
@@ -431,7 +429,7 @@ const TariffDetailModal = ({
                   </label>
                   <div className="relative">
                     <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                      <DollarSign size={18} />
+                      <IndianRupee size={18} />
                     </div>
                     <select
                       name="price_type"
@@ -941,7 +939,7 @@ const ChargerTariff = () => {
     { id: 'driver_tariffs', label: 'Customer Tariffs', icon: Users, path: '/revenue/customer-tariffs' },
     { id: 'charger_tariffs', label: 'Charger Tariffs', icon: Zap, path: '/revenue/charger-tariffs' },
     { id: 'hub_tariffs', label: 'Hub Tariffs', icon: Layers, path: '/revenue/hub-tariffs' },
-    { id: 'tax', label: 'Tax', icon: Receipt, path: '/revenue/tax' },
+    { id: 'tax', label: 'Tax', icon: IndianRupee, path: '/revenue/tax' },
     { id: 'settings', label: 'Settings', icon: Settings, path: '/revenue/settings' }
   ];
 

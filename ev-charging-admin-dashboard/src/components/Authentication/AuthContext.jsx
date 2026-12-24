@@ -1,1076 +1,3 @@
-// import React, {
-//   createContext,
-//   useContext,
-//   useState,
-//   useEffect,
-//   useRef,
-//   useCallback,
-// } from 'react';
-// import { useNavigate, useLocation } from 'react-router-dom';
-
-// // ======================================================
-// // API CONFIGURATION
-// // ======================================================
-
-// const API_BASE_URL =
-//   process.env.REACT_APP_API_BASE_URL ||
-//   'https://dev-evcmsnew.transev.site';
-
-// const CPO_APP_ID =
-//   process.env.REACT_APP_CPO_APP_ID ||
-//   'cpo_dummy_5f75674f57829da5f3cae19ef4238d56';
-
-// const API_CONFIG = {
-//   REFRESH_TOKEN_API:
-//     `${API_BASE_URL}/api/v1/auth/refresh`,
-// };
-
-// // ======================================================
-// // AUTH CONTEXT
-// // ======================================================
-
-// const AuthContext = createContext(null);
-
-// export const AuthProvider = ({ children }) => {
-//   const navigate = useNavigate();
-//   const location = useLocation();
-
-//   const [isAuthenticated, setIsAuthenticated] =
-//     useState(false);
-
-//   const [loading, setLoading] =
-//     useState(true);
-
-//   const [user, setUser] =
-//     useState(null);
-
-//   const [isRefreshing, setIsRefreshing] =
-//     useState(false);
-
-//   // ====================================================
-//   // IMPORTANT
-//   // ====================================================
-//   // Do NOT use React state to lock refresh.
-//   //
-//   // Multiple components can call authenticatedRequest()
-//   // at exactly the same time.
-//   //
-//   // This ref stores ONE common refresh Promise.
-//   // Therefore only ONE /auth/refresh request is sent.
-//   // ====================================================
-
-//   const refreshPromiseRef = useRef(null);
-
-//   const refreshTimerRef = useRef(null);
-
-//   const isMountedRef = useRef(true);
-
-//   // ======================================================
-//   // PUBLIC ROUTES
-//   // ======================================================
-
-//   const isPublicPage =
-//     location.pathname === '/signin' ||
-//     location.pathname === '/' ||
-//     location.pathname === '/forgot-password';
-
-//   // ======================================================
-//   // LOCAL STORAGE HELPERS
-//   // ======================================================
-
-//   const getAccessToken = useCallback(() => {
-//     return localStorage.getItem('token');
-//   }, []);
-
-//   const getRefreshToken = useCallback(() => {
-//     return localStorage.getItem('refresh_token');
-//   }, []);
-
-//   const getTokenExpiry = useCallback(() => {
-//     return localStorage.getItem('token_expiry');
-//   }, []);
-
-//   // ======================================================
-//   // SAVE TOKENS
-//   // ======================================================
-//   //
-//   // Backend returns:
-//   //
-//   // access_token
-//   // access_token_expires_at
-//   // refresh_token
-//   // session_expires_at
-//   //
-//   // NOT expires_in.
-//   //
-//   // ======================================================
-
-//   const saveTokens = useCallback(
-//     (
-//       accessToken,
-//       refreshTokenValue,
-//       accessTokenExpiresAt,
-//       sessionExpiresAt
-//     ) => {
-//       console.log('💾 Saving authentication tokens...');
-
-//       // ----------------------------------------------
-//       // ACCESS TOKEN
-//       // ----------------------------------------------
-
-//       if (accessToken) {
-//         localStorage.setItem(
-//           'token',
-//           accessToken
-//         );
-//       }
-
-//       // ----------------------------------------------
-//       // REFRESH TOKEN
-//       // ----------------------------------------------
-//       //
-//       // VERY IMPORTANT:
-//       //
-//       // Backend rotates refresh token after every
-//       // successful refresh.
-//       //
-//       // So always replace the old refresh token with
-//       // the new one returned by backend.
-//       //
-//       // ----------------------------------------------
-
-//       if (refreshTokenValue) {
-//         localStorage.setItem(
-//           'refresh_token',
-//           refreshTokenValue
-//         );
-//       }
-
-//       // ----------------------------------------------
-//       // ACCESS TOKEN EXPIRY
-//       // ----------------------------------------------
-
-//       if (accessTokenExpiresAt) {
-//         const expiryTime =
-//           new Date(
-//             accessTokenExpiresAt
-//           ).getTime();
-
-//         if (!Number.isNaN(expiryTime)) {
-//           localStorage.setItem(
-//             'token_expiry',
-//             expiryTime.toString()
-//           );
-
-//           console.log(
-//             '⏰ Access token expiry:',
-//             new Date(expiryTime).toISOString()
-//           );
-//         }
-//       }
-
-//       // ----------------------------------------------
-//       // SESSION EXPIRY
-//       // ----------------------------------------------
-
-//       if (sessionExpiresAt) {
-//         localStorage.setItem(
-//           'session_expiry',
-//           new Date(
-//             sessionExpiresAt
-//           ).getTime().toString()
-//         );
-//       }
-//     },
-//     []
-//   );
-
-//   // ======================================================
-//   // CLEAR TOKENS
-//   // ======================================================
-
-//   const clearTokens = useCallback(() => {
-//     console.log('🧹 Clearing authentication tokens...');
-
-//     localStorage.removeItem('token');
-//     localStorage.removeItem('refresh_token');
-//     localStorage.removeItem('token_expiry');
-//     localStorage.removeItem('session_expiry');
-//     localStorage.removeItem('userInfo');
-//   }, []);
-
-//   // ======================================================
-//   // CHECK TOKEN EXPIRY
-//   // ======================================================
-
-//   const isTokenExpired = useCallback(() => {
-//     const expiry =
-//       getTokenExpiry();
-
-//     // No expiry information
-//     if (!expiry) {
-//       return true;
-//     }
-
-//     const expiryTime =
-//       Number(expiry);
-
-//     if (
-//       Number.isNaN(expiryTime)
-//     ) {
-//       return true;
-//     }
-
-//     const remaining =
-//       expiryTime - Date.now();
-
-//     console.log(
-//       '⏳ Access token remaining:',
-//       Math.round(remaining / 1000),
-//       'seconds'
-//     );
-
-//     // Refresh 60 seconds before actual expiry
-//     return remaining <= 60000;
-//   }, [getTokenExpiry]);
-
-//   // ======================================================
-//   // SAVE USER INFO
-//   // ======================================================
-
-//   const saveUserInfo = useCallback(
-//     (userInfo) => {
-//       if (!userInfo) {
-//         return;
-//       }
-
-//       localStorage.setItem(
-//         'userInfo',
-//         JSON.stringify(userInfo)
-//       );
-
-//       if (isMountedRef.current) {
-//         setUser(userInfo);
-//       }
-//     },
-//     []
-//   );
-
-//   // ======================================================
-//   // LOGOUT / INVALID SESSION
-//   // ======================================================
-
-//   const handleInvalidSession = useCallback(() => {
-//     console.error(
-//       '🚨 Authentication session is invalid'
-//     );
-
-//     clearTokens();
-
-//     if (isMountedRef.current) {
-//       setIsAuthenticated(false);
-//       setUser(null);
-//       setIsRefreshing(false);
-//     }
-
-//     if (refreshTimerRef.current) {
-//       clearTimeout(
-//         refreshTimerRef.current
-//       );
-
-//       refreshTimerRef.current = null;
-//     }
-
-//     if (
-//       location.pathname !== '/signin'
-//     ) {
-//       navigate('/signin', {
-//         replace: true,
-//       });
-//     }
-//   }, [
-//     clearTokens,
-//     location.pathname,
-//     navigate,
-//   ]);
-
-//   // ======================================================
-//   // REFRESH TOKEN
-//   // ======================================================
-
-//   const refreshToken = useCallback(
-//     async () => {
-//       // =================================================
-//       // IMPORTANT:
-//       //
-//       // If another API call is already refreshing,
-//       // DO NOT send another refresh request.
-//       //
-//       // Wait for the existing Promise.
-//       // =================================================
-
-//       if (
-//         refreshPromiseRef.current
-//       ) {
-//         console.log(
-//           '⏳ Refresh already running. Waiting...'
-//         );
-
-//         return refreshPromiseRef.current;
-//       }
-
-//       const storedRefreshToken =
-//         getRefreshToken();
-
-//       if (!storedRefreshToken) {
-//         console.error(
-//           '❌ No refresh token available'
-//         );
-
-//         handleInvalidSession();
-
-//         return null;
-//       }
-
-//       // =================================================
-//       // CREATE ONE REFRESH PROMISE
-//       // =================================================
-
-//       refreshPromiseRef.current =
-//         (async () => {
-//           try {
-//             if (
-//               isMountedRef.current
-//             ) {
-//               setIsRefreshing(true);
-//             }
-
-//             console.log(
-//               '🔄 Sending refresh request...'
-//             );
-
-//             const response =
-//               await fetch(
-//                 API_CONFIG.REFRESH_TOKEN_API,
-//                 {
-//                   method: 'POST',
-
-//                   headers: {
-//                     'Content-Type':
-//                       'application/json',
-
-//                     Accept:
-//                       'application/json',
-
-//                     'X-CPO-App-ID':
-//                       CPO_APP_ID,
-//                   },
-
-//                   body: JSON.stringify({
-//                     refresh_token:
-//                       storedRefreshToken.trim(),
-//                   }),
-//                 }
-//               );
-
-//             let data = null;
-
-//             try {
-//               data =
-//                 await response.json();
-//             } catch (jsonError) {
-//               console.error(
-//                 '❌ Could not parse refresh response'
-//               );
-//             }
-
-//             console.log(
-//               '📥 Refresh status:',
-//               response.status
-//             );
-
-//             console.log(
-//               '📥 Refresh response:',
-//               data
-//             );
-
-//             // =================================================
-//             // SUCCESS
-//             // =================================================
-
-//             if (
-//               response.ok &&
-//               data?.access_token &&
-//               data?.refresh_token
-//             ) {
-//               console.log(
-//                 '✅ Refresh successful'
-//               );
-
-//               // =============================================
-//               // Backend sends:
-//               //
-//               // access_token_expires_at
-//               // refresh_token
-//               // session_expires_at
-//               //
-//               // =============================================
-
-//               saveTokens(
-//                 data.access_token,
-//                 data.refresh_token,
-//                 data.access_token_expires_at,
-//                 data.session_expires_at
-//               );
-
-//               if (
-//                 isMountedRef.current
-//               ) {
-//                 setIsAuthenticated(true);
-//               }
-
-//               console.log(
-//                 '🔐 New access token saved'
-//               );
-
-//               console.log(
-//                 '🔄 New refresh token saved'
-//               );
-
-//               return data.access_token;
-//             }
-
-//             // =================================================
-//             // INVALID REFRESH TOKEN
-//             // =================================================
-
-//             console.error(
-//               '❌ Backend rejected refresh token:',
-//               {
-//                 status:
-//                   response.status,
-//                 data,
-//               }
-//             );
-
-//             handleInvalidSession();
-
-//             return null;
-//           } catch (error) {
-//             console.error(
-//               '❌ Refresh request failed:',
-//               error
-//             );
-
-//             handleInvalidSession();
-
-//             return null;
-//           } finally {
-//             if (
-//               isMountedRef.current
-//             ) {
-//               setIsRefreshing(false);
-//             }
-//           }
-//         })();
-
-//       // =================================================
-//       // IMPORTANT:
-//       //
-//       // Clear promise ONLY after it finishes.
-//       // =================================================
-
-//       try {
-//         return await refreshPromiseRef.current;
-//       } finally {
-//         refreshPromiseRef.current = null;
-//       }
-//     },
-//     [
-//       getRefreshToken,
-//       saveTokens,
-//       handleInvalidSession,
-//     ]
-//   );
-
-//   // ======================================================
-//   // CHECK AUTH ON APP START
-//   // ======================================================
-
-//   const checkAuth = useCallback(
-//     async () => {
-//       const accessToken =
-//         getAccessToken();
-
-//       const storedRefreshToken =
-//         getRefreshToken();
-
-//       const storedUserInfo =
-//         localStorage.getItem(
-//           'userInfo'
-//         );
-
-//       console.log(
-//         '🔐 Checking authentication...'
-//       );
-
-//       console.log(
-//         'Access token exists:',
-//         !!accessToken
-//       );
-
-//       console.log(
-//         'Refresh token exists:',
-//         !!storedRefreshToken
-//       );
-
-//       // =================================================
-//       // NO TOKENS
-//       // =================================================
-
-//       if (
-//         !accessToken ||
-//         !storedRefreshToken
-//       ) {
-//         setIsAuthenticated(false);
-//         setUser(null);
-
-//         return false;
-//       }
-
-//       // =================================================
-//       // RESTORE USER
-//       // =================================================
-
-//       if (storedUserInfo) {
-//         try {
-//           const parsedUser =
-//             JSON.parse(
-//               storedUserInfo
-//             );
-
-//           setUser(parsedUser);
-//         } catch (error) {
-//           console.error(
-//             '❌ Invalid userInfo in localStorage'
-//           );
-//         }
-//       }
-
-//       // =================================================
-//       // ACCESS TOKEN EXPIRED / EXPIRING
-//       // =================================================
-
-//       if (
-//         isTokenExpired()
-//       ) {
-//         console.log(
-//           '⏰ Access token expired or expiring'
-//         );
-
-//         const newAccessToken =
-//           await refreshToken();
-
-//         if (!newAccessToken) {
-//           return false;
-//         }
-//       }
-
-//       setIsAuthenticated(true);
-
-//       return true;
-//     },
-//     [
-//       getAccessToken,
-//       getRefreshToken,
-//       isTokenExpired,
-//       refreshToken,
-//     ]
-//   );
-
-//   // ======================================================
-//   // AUTO REFRESH TIMER
-//   // ======================================================
-
-//   const setupRefreshTimer =
-//     useCallback(() => {
-//       // Clear previous timer
-//       if (
-//         refreshTimerRef.current
-//       ) {
-//         clearTimeout(
-//           refreshTimerRef.current
-//         );
-
-//         refreshTimerRef.current = null;
-//       }
-
-//       if (
-//         !isAuthenticated ||
-//         isPublicPage
-//       ) {
-//         return;
-//       }
-
-//       const expiry =
-//         Number(
-//           getTokenExpiry()
-//         );
-
-//       if (
-//         !expiry ||
-//         Number.isNaN(expiry)
-//       ) {
-//         console.warn(
-//           '⚠️ No valid token expiry found'
-//         );
-
-//         return;
-//       }
-
-//       const remaining =
-//         expiry - Date.now();
-
-//       // Refresh 60 seconds before expiry
-//       const refreshAfter =
-//         Math.max(
-//           remaining - 60000,
-//           5000
-//         );
-
-//       console.log(
-//         '⏰ Auto refresh scheduled in:',
-//         Math.round(
-//           refreshAfter / 1000
-//         ),
-//         'seconds'
-//       );
-
-//       refreshTimerRef.current =
-//         setTimeout(
-//           async () => {
-//             console.log(
-//               '⏰ Auto refresh started'
-//             );
-
-//             const accessToken =
-//               getAccessToken();
-
-//             const storedRefreshToken =
-//               getRefreshToken();
-
-//             if (
-//               accessToken &&
-//               storedRefreshToken
-//             ) {
-//               await refreshToken();
-//             }
-
-//             // Schedule next refresh
-//             if (
-//               isMountedRef.current
-//             ) {
-//               setupRefreshTimer();
-//             }
-//           },
-//           refreshAfter
-//         );
-//     }, [
-//       isAuthenticated,
-//       isPublicPage,
-//       getTokenExpiry,
-//       getAccessToken,
-//       getRefreshToken,
-//       refreshToken,
-//     ]);
-
-//   // ======================================================
-//   // INITIAL AUTH
-//   // ======================================================
-
-//   useEffect(() => {
-//     isMountedRef.current = true;
-
-//     const initializeAuth =
-//       async () => {
-//         if (isPublicPage) {
-//           setLoading(false);
-//           return;
-//         }
-
-//         try {
-//           await checkAuth();
-//         } catch (error) {
-//           console.error(
-//             '❌ Authentication initialization failed:',
-//             error
-//           );
-
-//           setIsAuthenticated(false);
-//         } finally {
-//           if (
-//             isMountedRef.current
-//           ) {
-//             setLoading(false);
-//           }
-//         }
-//       };
-
-//     initializeAuth();
-
-//     return () => {
-//       isMountedRef.current =
-//         false;
-//     };
-//   }, [
-//     isPublicPage,
-//     checkAuth,
-//   ]);
-
-//   // ======================================================
-//   // SETUP AUTO REFRESH
-//   // ======================================================
-
-//   useEffect(() => {
-//     setupRefreshTimer();
-
-//     return () => {
-//       if (
-//         refreshTimerRef.current
-//       ) {
-//         clearTimeout(
-//           refreshTimerRef.current
-//         );
-
-//         refreshTimerRef.current =
-//           null;
-//       }
-//     };
-//   }, [
-//     setupRefreshTimer,
-//   ]);
-
-//   // ======================================================
-//   // LOGIN
-//   // ======================================================
-
-//   const login = useCallback(
-//     (
-//       accessToken,
-//       refreshTokenValue,
-//       accessTokenExpiresAt,
-//       userInfo,
-//       sessionExpiresAt
-//     ) => {
-//       console.log(
-//         '🔐 Login called'
-//       );
-
-//       if (
-//         !accessToken ||
-//         !refreshTokenValue
-//       ) {
-//         console.error(
-//           '❌ Missing access_token or refresh_token'
-//         );
-
-//         return false;
-//       }
-
-//       // Clear any previous refresh promise
-//       refreshPromiseRef.current =
-//         null;
-
-//       // Save backend token response
-//       saveTokens(
-//         accessToken,
-//         refreshTokenValue,
-//         accessTokenExpiresAt,
-//         sessionExpiresAt
-//       );
-
-//       // Save user
-//       if (userInfo) {
-//         saveUserInfo(
-//           userInfo
-//         );
-//       }
-
-//       setIsAuthenticated(true);
-//       setIsRefreshing(false);
-
-//       console.log(
-//         '✅ Login successful'
-//       );
-
-//       return true;
-//     },
-//     [
-//       saveTokens,
-//       saveUserInfo,
-//     ]
-//   );
-
-//   // ======================================================
-//   // LOGOUT
-//   // ======================================================
-
-//   const logout = useCallback(
-//     () => {
-//       console.log(
-//         '🚪 Logout called'
-//       );
-
-//       refreshPromiseRef.current =
-//         null;
-
-//       clearTokens();
-
-//       setIsAuthenticated(false);
-//       setUser(null);
-//       setIsRefreshing(false);
-
-//       if (
-//         refreshTimerRef.current
-//       ) {
-//         clearTimeout(
-//           refreshTimerRef.current
-//         );
-
-//         refreshTimerRef.current =
-//           null;
-//       }
-
-//       navigate('/signin', {
-//         replace: true,
-//       });
-//     },
-//     [
-//       clearTokens,
-//       navigate,
-//     ]
-//   );
-
-//   // ======================================================
-//   // BUILD REQUEST HEADERS
-//   // ======================================================
-
-//   const buildHeaders = useCallback(
-//     (
-//       token,
-//       options
-//     ) => {
-//       const headers = {
-//         Authorization:
-//           `Bearer ${token}`,
-
-//         'X-CPO-App-ID':
-//           CPO_APP_ID,
-
-//         ...(options.headers || {}),
-//       };
-
-//       if (
-//         !(options.body instanceof FormData) &&
-//         !headers['Content-Type']
-//       ) {
-//         headers['Content-Type'] =
-//           'application/json';
-//       }
-
-//       return headers;
-//     },
-//     []
-//   );
-
-//   // ======================================================
-//   // AUTHENTICATED REQUEST
-//   // ======================================================
-
-//   const authenticatedRequest =
-//     useCallback(
-//       async (
-//         url,
-//         options = {}
-//       ) => {
-//         let token =
-//           getAccessToken();
-
-//         // =================================================
-//         // NO ACCESS TOKEN
-//         // =================================================
-
-//         if (!token) {
-//           console.error(
-//             '❌ No access token available'
-//           );
-
-//           throw new Error(
-//             'No access token available'
-//           );
-//         }
-
-//         // =================================================
-//         // REFRESH BEFORE REQUEST
-//         // =================================================
-
-//         if (
-//           isTokenExpired()
-//         ) {
-//           console.log(
-//             '⏰ Token expired/expiring before API request'
-//           );
-
-//           const newToken =
-//             await refreshToken();
-
-//           if (!newToken) {
-//             throw new Error(
-//               'Failed to refresh token'
-//             );
-//           }
-
-//           token = newToken;
-//         }
-
-//         // =================================================
-//         // FIRST API REQUEST
-//         // =================================================
-
-//         let response =
-//           await fetch(
-//             url,
-//             {
-//               ...options,
-
-//               headers:
-//                 buildHeaders(
-//                   token,
-//                   options
-//                 ),
-//             }
-//           );
-
-//         // =================================================
-//         // 401 HANDLING
-//         // =================================================
-//         //
-//         // Backend access token can become invalid even
-//         // if local expiry says otherwise.
-//         //
-//         // Refresh exactly ONCE and retry exactly ONCE.
-//         //
-//         // =================================================
-
-//         if (
-//           response.status === 401
-//         ) {
-//           console.warn(
-//             '🔑 API returned 401. Attempting token refresh...'
-//           );
-
-//           const newToken =
-//             await refreshToken();
-
-//           if (!newToken) {
-//             throw new Error(
-//               'Failed to refresh token'
-//             );
-//           }
-
-//           response =
-//             await fetch(
-//               url,
-//               {
-//                 ...options,
-
-//                 headers:
-//                   buildHeaders(
-//                     newToken,
-//                     options
-//                   ),
-//               }
-//             );
-
-//           // =================================================
-//           // SECOND 401
-//           // =================================================
-
-//           if (
-//             response.status === 401
-//           ) {
-//             console.error(
-//               '❌ API still returned 401 after refresh'
-//             );
-
-//             handleInvalidSession();
-
-//             throw new Error(
-//               'Authentication failed'
-//             );
-//           }
-//         }
-
-//         return response;
-//       },
-//       [
-//         getAccessToken,
-//         isTokenExpired,
-//         refreshToken,
-//         buildHeaders,
-//         handleInvalidSession,
-//       ]
-//     );
-
-//   // ======================================================
-//   // CONTEXT VALUE
-//   // ======================================================
-
-//   const value = {
-//     isAuthenticated,
-//     loading,
-//     user,
-//     isRefreshing,
-
-//     login,
-//     logout,
-
-//     refreshToken,
-//     authenticatedRequest,
-
-//     getAccessToken,
-//     getRefreshToken,
-//     isTokenExpired,
-//   };
-
-//   return (
-//     <AuthContext.Provider
-//       value={value}
-//     >
-//       {children}
-//     </AuthContext.Provider>
-//   );
-// };
-
-// // ======================================================
-// // useAuth
-// // ======================================================
-
-// export const useAuth = () => {
-//   const context =
-//     useContext(AuthContext);
-
-//   if (!context) {
-//     throw new Error(
-//       'useAuth must be used within an AuthProvider'
-//     );
-//   }
-
-//   return context;
-// };
-
-// export default AuthContext;
-
 import React, {
   createContext,
   useCallback,
@@ -1081,17 +8,7 @@ import React, {
   useState,
 } from 'react';
 
-/* ============================================================
-   CONFIGURATION
-   ============================================================
-   REACT_APP_CPO_APP_ID is public routing metadata, NOT a secret.
-   It must never be typed by the user and never appear in a URL.
 
-   .env
-   -----------------------------------------------------------
-   REACT_APP_API_BASE_URL=https://dev-evcmsnew.transev.site
-   REACT_APP_CPO_APP_ID=cpo_dummy_735f36a898b84ce68a350db38c90bf9b
-   ============================================================ */
 
 export const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew.transev.site';
@@ -1125,18 +42,10 @@ export const PHASE = {
   AUTHENTICATED: 'AUTHENTICATED',
 };
 
-/* ============================================================
-   PERSISTENT SESSION STORAGE
-   ============================================================
-   The whole token set lives under ONE key so access token,
-   refresh token and both expiries are always replaced together
-   (atomic rotation). localStorage is used so the session
-   survives a browser restart until session_expires_at.
-   ============================================================ */
 
 const STORAGE_KEY = 'transev.cpo.session.v2';
 
-/* Keys written by the previous implementation. */
+
 const LEGACY_KEYS = [
   'token',
   'refresh_token',
@@ -1171,7 +80,7 @@ const writeSession = (session) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   } catch {
-    /* storage full or blocked — the in-memory session still works */
+    
   }
 };
 
@@ -1184,7 +93,7 @@ const removeSession = () => {
   }
 };
 
-/* Build a session object from any token response. */
+
 const sessionFromTokenResponse = (data) => ({
   accessToken: data.access_token,
   refreshToken: data.refresh_token,
@@ -1195,9 +104,7 @@ const sessionFromTokenResponse = (data) => ({
   mustChangePassword: Boolean(data.must_change_password),
 });
 
-/* ============================================================
-   ERRORS
-   ============================================================ */
+
 
 export class ApiError extends Error {
   constructor(message, { status, code } = {}) {
@@ -1216,8 +123,7 @@ const readBody = async (response) => {
   }
 };
 
-/* The backend keeps credential failures deliberately generic,
-   so the UI copy must stay generic too. */
+
 const GENERIC_LOGIN_FAILURE = 'Unable to sign in with the supplied credentials.';
 
 export const describeError = (status, body, fallback) => {
@@ -1265,9 +171,6 @@ export const describeError = (status, body, fallback) => {
   return message || fallback || 'Something went wrong. Try again.';
 };
 
-/* ============================================================
-   CONTEXT
-   ============================================================ */
 
 const AuthContext = createContext(null);
 
@@ -1277,9 +180,7 @@ export const AuthProvider = ({ children }) => {
   const [cpoContext, setCpoContext] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  /* Tokens live in a ref as well as localStorage: the ref is the
-     value every in-flight request reads, so a rotation is visible
-     immediately without waiting for a re-render. */
+ 
   const sessionRef = useRef(null);
   const refreshPromiseRef = useRef(null);
   const refreshTimerRef = useRef(null);
@@ -1289,10 +190,7 @@ export const AuthProvider = ({ children }) => {
   const isAuthenticated =
     phase === PHASE.AUTHENTICATED || phase === PHASE.PASSWORD_CHANGE_REQUIRED;
 
-  /* ----------------------------------------------------------
-     SESSION HELPERS
-     ---------------------------------------------------------- */
-
+ 
   const persist = useCallback((session) => {
     sessionRef.current = session;
     writeSession(session);
@@ -1318,7 +216,7 @@ export const AuthProvider = ({ children }) => {
 
   const getAccessToken = useCallback(() => sessionRef.current?.accessToken || null, []);
 
-  /* Refresh 60s early so a request never rides an expiring token. */
+ 
   const accessTokenNeedsRefresh = useCallback(() => {
     const session = sessionRef.current;
     if (!session) return false;
@@ -1333,13 +231,7 @@ export const AuthProvider = ({ children }) => {
     return session.sessionExpiresAt > Date.now();
   }, []);
 
-  /* ----------------------------------------------------------
-     REFRESH — serialized
-     ----------------------------------------------------------
-     The refresh token is one-time. Two concurrent refreshes would
-     replay a consumed token and kill the whole session, so every
-     caller shares a single in-flight promise.
-     ---------------------------------------------------------- */
+  
 
   const refreshAccessToken = useCallback(async () => {
     if (refreshPromiseRef.current) {
@@ -1363,8 +255,7 @@ export const AuthProvider = ({ children }) => {
             'Content-Type': 'application/json',
             Accept: 'application/json',
           },
-          /* No X-CPO-App-ID here: refresh uses the session's own
-             tenant context and must not reselect it. */
+        
           body: JSON.stringify({ refresh_token: current.refreshToken }),
         });
 
@@ -1399,21 +290,13 @@ export const AuthProvider = ({ children }) => {
     }
   }, [clearSession, persist]);
 
-  /* ----------------------------------------------------------
-     CENTRAL AUTHENTICATED FETCH
-     ----------------------------------------------------------
-     Every protected call in the app should go through this, so
-     bearer auth and App-ID context are attached in exactly one
-     place and no screen can invent its own CPO context.
-     ---------------------------------------------------------- */
+ 
 
   const buildHeaders = useCallback((token, options) => {
     const headers = new Headers(options.headers || {});
     headers.set('Authorization', `Bearer ${token}`);
 
-    /* Only default to JSON if the caller didn't ask for something
-       else — an SSE request needs Accept: text/event-stream and
-       must not be overwritten here. */
+  
     if (!headers.has('Accept')) headers.set('Accept', 'application/json');
 
     if (CPO_APP_ID) headers.set('X-CPO-App-ID', CPO_APP_ID);
@@ -1442,8 +325,7 @@ export const AuthProvider = ({ children }) => {
 
       if (response.status !== 401) return response;
 
-      /* A token can be rejected before its local expiry.
-         Refresh once, retry once, then give up. */
+    
       token = await refreshAccessToken();
       if (!token) throw new ApiError('Session expired', { status: 401 });
 
@@ -1468,9 +350,7 @@ export const AuthProvider = ({ children }) => {
     ],
   );
 
-  /* ----------------------------------------------------------
-     /auth/me BOOTSTRAP
-     ---------------------------------------------------------- */
+ 
 
   const loadIdentity = useCallback(async () => {
     const response = await authenticatedRequest(ENDPOINTS.me, { method: 'GET' });
@@ -1535,14 +415,7 @@ export const AuthProvider = ({ children }) => {
     return { identity, context, mustChangePassword };
   }, [authenticatedRequest, persist]);
 
-  /* ----------------------------------------------------------
-     STARTUP — this is what keeps the user signed in
-     ----------------------------------------------------------
-     On every page load: read the stored session, refresh the
-     access token if needed, then confirm with /auth/me. The app
-     stays in BOOTSTRAPPING while this runs, so protected routes
-     wait instead of bouncing the user to the login screen.
-     ---------------------------------------------------------- */
+  
 
   useEffect(() => {
     mountedRef.current = true;
@@ -1577,9 +450,7 @@ export const AuthProvider = ({ children }) => {
         if (error?.status === 401 || error?.status === 403) {
           clearSession();
         } else if (mountedRef.current) {
-          /* Backend unreachable. Keep the stored tokens — the user
-             should not lose their session over a flaky network —
-             but do not mount the app with unverified identity. */
+        
           setPhase(PHASE.UNAUTHENTICATED);
         }
       }
@@ -1596,9 +467,7 @@ export const AuthProvider = ({ children }) => {
     sessionStillValid,
   ]);
 
-  /* ----------------------------------------------------------
-     PROACTIVE REFRESH TIMER
-     ---------------------------------------------------------- */
+
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -1619,7 +488,7 @@ export const AuthProvider = ({ children }) => {
 
     schedule();
 
-    /* A tab that was asleep may wake up with an expired token. */
+    
     const onWake = () => {
       if (document.visibilityState === 'visible' && accessTokenNeedsRefresh()) {
         refreshAccessToken();
@@ -1639,12 +508,7 @@ export const AuthProvider = ({ children }) => {
     };
   }, [accessTokenNeedsRefresh, isAuthenticated, refreshAccessToken]);
 
-  /* ----------------------------------------------------------
-     CROSS-TAB SYNC
-     ----------------------------------------------------------
-     Sign out in one tab signs out everywhere; a refresh in one
-     tab hands the rotated tokens to the others.
-     ---------------------------------------------------------- */
+ 
 
   useEffect(() => {
     const onStorage = (event) => {
@@ -1663,7 +527,7 @@ export const AuthProvider = ({ children }) => {
       try {
         sessionRef.current = JSON.parse(event.newValue);
       } catch {
-        /* ignore malformed write */
+     
       }
     };
 
@@ -1671,9 +535,7 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  /* ----------------------------------------------------------
-     LOGIN STEP 1 — email + password
-     ---------------------------------------------------------- */
+ 
 
   const startLogin = useCallback(async ({ email, password }) => {
     if (!isAppIdConfigured()) {
@@ -1714,14 +576,10 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  /* ----------------------------------------------------------
-     LOGIN STEP 2 — verify the emailed code
-     ---------------------------------------------------------- */
 
   const verifyOtp = useCallback(
     async ({ challengeId, code }) => {
-      /* No App-ID header here: the challenge already carries the
-         authoritative tenant context. */
+    
       const response = await fetch(ENDPOINTS.verify2fa, {
         method: 'POST',
         headers: {
@@ -1780,9 +638,6 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  /* ----------------------------------------------------------
-     PASSWORD CHANGE (authenticated)
-     ---------------------------------------------------------- */
 
   const changePassword = useCallback(
     async ({ currentPassword, newPassword }) => {
@@ -1809,9 +664,7 @@ export const AuthProvider = ({ children }) => {
     [authenticatedRequest, clearSession],
   );
 
-  /* ----------------------------------------------------------
-     SESSIONS + LOGOUT
-     ---------------------------------------------------------- */
+  
 
   const listSessions = useCallback(async () => {
     const response = await authenticatedRequest(ENDPOINTS.sessions, { method: 'GET' });
@@ -1861,15 +714,7 @@ export const AuthProvider = ({ children }) => {
     [authenticatedRequest, clearSession],
   );
 
-  /* ---------------------------------------------------------- */
-
-  /* ----------------------------------------------------------
-     BACKWARD COMPATIBILITY
-     ----------------------------------------------------------
-     Screens written against the previous context keep working:
-     they can go on using loading / login / refreshToken /
-     isTokenExpired until they are migrated.
-     ---------------------------------------------------------- */
+  
 
   const legacyLogin = useCallback(
     (accessToken, refreshTokenValue, accessTokenExpiresAt, userInfo, sessionExpiresAt) => {

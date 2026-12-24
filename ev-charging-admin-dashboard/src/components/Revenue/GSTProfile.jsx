@@ -14,11 +14,10 @@ import {
   ArrowLeft,
   Info,
   Sparkles,
-  Receipt,
   Tag,
   Percent,
   Shield,
-  DollarSign,
+  IndianRupee,
   AlertCircle,
   ArrowRight,
   Save,
@@ -812,7 +811,7 @@ const AddGSTProfile = () => {
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-                  <Receipt
+                  <IndianRupee
                     size={24}
                     className="text-blue-600"
                   />
@@ -837,7 +836,7 @@ const AddGSTProfile = () => {
                 </div>
 
                 <div className="flex items-center gap-2 px-3 py-2 bg-white border border-blue-200 rounded-xl shadow-sm">
-                  <DollarSign
+                  <IndianRupee
                     size={16}
                     className="text-blue-600"
                   />
@@ -1475,7 +1474,7 @@ const AddGSTProfile = () => {
             <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl flex items-center justify-center">
-                  <Receipt className="w-5 h-5 text-blue-600" />
+                  <IndianRupee className="w-5 h-5 text-blue-600" />
                 </div>
 
                 <h4 className="font-semibold text-gray-900">

@@ -54,7 +54,6 @@ import {
   Search as SearchIcon,
   FileText,
   Tag,
-  DollarSign,
   Calendar as CalendarIcon,
   Clock as ClockIcon,
   Percent,
@@ -139,10 +138,16 @@ import {
   Edit2,
   Save as SaveIcon,
   AppWindow,
+  History,
   Smartphone as SmartphoneIcon,
   RefreshCw as RefreshIcon
 } from 'lucide-react';
 import Sidebar from '../Sidebar/Sidebar';
+import CpoActivityLog from '../ActivityLog/CpoActivityLog';
+import {
+  CustomerBlockControls,
+  CustomerWalletAdjustmentForm,
+} from './CustomerWalletAdjustmentPanel';
 
 // ============================================================================
 // API Configuration
@@ -151,6 +156,7 @@ const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew
 
 const API_CONFIG = {
   SETTINGS_API: `${API_BASE_URL}/api/v1/cpo/settings`,
+  CUSTOMERS_API: `${API_BASE_URL}/api/v1/cpo/customers`,
   USER_INFO_API: `${API_BASE_URL}/api/v1/auth/me`
 };
 
@@ -158,6 +164,11 @@ const WalletSettings = () => {
   const navigate = useNavigate();
   const { authenticatedRequest, logout, isRefreshing, isAuthenticated, user } = useAuth();
   
+  const [activeWalletTab, setActiveWalletTab] = useState('settings');
+  const [customers, setCustomers] = useState([]);
+  const [customersLoading, setCustomersLoading] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [userData, setUserData] = useState(null);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
@@ -171,13 +182,15 @@ const WalletSettings = () => {
   // Wallet Settings State
   const [walletSettings, setWalletSettings] = useState({
     wallet_min_balance: 0,
-    wallet_buffer_min_balance: 0
+    wallet_buffer_min_balance: 0,
+    stuck_session_timeout_minutes: ''
   });
   
   // Form State for Editing
   const [editFormData, setEditFormData] = useState({
     wallet_min_balance: 0,
-    wallet_buffer_min_balance: 0
+    wallet_buffer_min_balance: 0,
+    stuck_session_timeout_minutes: ''
   });
 
   useEffect(() => {
@@ -222,15 +235,18 @@ const WalletSettings = () => {
         
         const minBalance = settings.wallet_min_balance !== undefined ? settings.wallet_min_balance : 0;
         const bufferBalance = settings.wallet_buffer_min_balance !== undefined ? settings.wallet_buffer_min_balance : 0;
+        const stuckSessionTimeout = settings.stuck_session_timeout_minutes ?? '';
         
         setWalletSettings({
           wallet_min_balance: minBalance,
-          wallet_buffer_min_balance: bufferBalance
+          wallet_buffer_min_balance: bufferBalance,
+          stuck_session_timeout_minutes: stuckSessionTimeout
         });
         
         setEditFormData({
           wallet_min_balance: minBalance,
-          wallet_buffer_min_balance: bufferBalance
+          wallet_buffer_min_balance: bufferBalance,
+          stuck_session_timeout_minutes: stuckSessionTimeout
         });
       } else {
         const text = await response.text();
@@ -249,13 +265,50 @@ const WalletSettings = () => {
     }
   }, [authenticatedRequest]);
 
+  const fetchCustomers = useCallback(async () => {
+    setCustomersLoading(true);
+    try {
+      const response = await authenticatedRequest(`${API_CONFIG.CUSTOMERS_API}?limit=100`, {
+        method: 'GET',
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const list = data.customers || data.items || data.data || [];
+        setCustomers(Array.isArray(list) ? list : []);
+      }
+    } catch (err) {
+      console.error('Error fetching customers:', err);
+    } finally {
+      setCustomersLoading(false);
+    }
+  }, [authenticatedRequest]);
+
+  useEffect(() => {
+    if (isAuthenticated && activeWalletTab === 'customer-adjustments' && customers.length === 0) {
+      fetchCustomers();
+    }
+  }, [activeWalletTab, customers.length, fetchCustomers, isAuthenticated]);
+
+  const filteredCustomers = customers.filter((c) => {
+    const q = customerSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(c.full_name || '').toLowerCase().includes(q) ||
+      String(c.email || '').toLowerCase().includes(q) ||
+      String(c.phone || '').toLowerCase().includes(q) ||
+      String(c.id || '').toLowerCase().includes(q)
+    );
+  });
+  const activeCustomer = customers.find((c) => c.id === selectedCustomerId) || null;
+
   const handleEditToggle = () => {
     setIsEditing(!isEditing);
     if (!isEditing) {
       // Reset form to current values when entering edit mode
       setEditFormData({
         wallet_min_balance: walletSettings.wallet_min_balance,
-        wallet_buffer_min_balance: walletSettings.wallet_buffer_min_balance
+        wallet_buffer_min_balance: walletSettings.wallet_buffer_min_balance,
+        stuck_session_timeout_minutes: walletSettings.stuck_session_timeout_minutes
       });
     }
   };
@@ -264,7 +317,9 @@ const WalletSettings = () => {
     const { name, value } = e.target;
     setEditFormData(prev => ({
       ...prev,
-      [name]: parseInt(value) || 0
+      [name]: name === 'stuck_session_timeout_minutes'
+        ? (value === '' ? '' : parseInt(value, 10))
+        : (parseInt(value, 10) || 0)
     }));
     if (error) setError('');
     if (success) setSuccess('');
@@ -279,12 +334,20 @@ const WalletSettings = () => {
     // Add wallet_min_balance as string
     formData.append('wallet_min_balance', String(editFormData.wallet_min_balance));
     formData.append('wallet_buffer_min_balance', String(editFormData.wallet_buffer_min_balance));
+    if (editFormData.stuck_session_timeout_minutes !== '') {
+      formData.append('stuck_session_timeout_minutes', String(editFormData.stuck_session_timeout_minutes));
+    }
     
     return formData;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const timeout = editFormData.stuck_session_timeout_minutes;
+    if (timeout !== '' && (!Number.isInteger(Number(timeout)) || Number(timeout) < 1)) {
+      setError('Stuck-session timeout must be a whole number greater than 0.');
+      return;
+    }
     setIsSubmitting(true);
     setError('');
     setSuccess('');
@@ -328,7 +391,10 @@ const WalletSettings = () => {
         // Update local state
         setWalletSettings({
           wallet_min_balance: editFormData.wallet_min_balance,
-          wallet_buffer_min_balance: editFormData.wallet_buffer_min_balance
+          wallet_buffer_min_balance: editFormData.wallet_buffer_min_balance,
+          stuck_session_timeout_minutes: timeout === ''
+            ? walletSettings.stuck_session_timeout_minutes
+            : Number(timeout)
         });
         
         setIsEditing(false);
@@ -453,9 +519,15 @@ const WalletSettings = () => {
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
                 {/* <AppWindow size={24} className="text-blue-600" /> */}
-                <h1 className="text-2xl font-bold text-gray-800">App Management</h1>
+                <h1 className="text-2xl font-bold text-gray-800">System Management</h1>
                 <span className="text-gray-300 text-xl">/</span>
-                <span className="text-sm text-blue-600 font-medium mt-1">Wallet Settings</span>
+                <span className="text-sm text-blue-600 font-medium mt-1">
+                  {activeWalletTab === 'activity-log'
+                    ? 'Activity Log'
+                    : activeWalletTab === 'customer-adjustments'
+                      ? 'Customer Wallet & Account'
+                      : 'Wallet Settings'}
+                </span>
               </div>
             </div>
             
@@ -484,19 +556,174 @@ const WalletSettings = () => {
           </div>
         </header>
 
-        {/* SINGLE TAB - Wallet Settings */}
+        {/* TABS - Wallet Settings & Customer Wallet Adjustments */}
         <div className="border-b border-gray-100 bg-white px-6">
-          <div className="flex flex-wrap items-center gap-1">
-            <button 
-              className="flex items-center gap-2 px-5 py-5 rounded-t-xl text-sm font-medium transition bg-blue-50 text-blue-600 border-b-2 border-blue-600"
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveWalletTab('settings')}
+              className={`flex items-center gap-2 px-5 py-4 rounded-t-xl text-sm font-medium transition ${
+                activeWalletTab === 'settings'
+                  ? 'bg-blue-50 text-blue-600 border-b-2 border-blue-600'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
             >
               <SmartphoneIcon size={18} />
               Wallet Settings
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveWalletTab('customer-adjustments')}
+              className={`flex items-center gap-2 px-5 py-4 rounded-t-xl text-sm font-medium transition ${
+                activeWalletTab === 'customer-adjustments'
+                  ? 'bg-blue-50 text-blue-600 border-b-2 border-blue-600'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <WalletIcon size={18} />
+              Customer Wallet & Account
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveWalletTab('activity-log')}
+              className={`flex items-center gap-2 px-5 py-4 rounded-t-xl text-sm font-medium transition ${
+                activeWalletTab === 'activity-log'
+                  ? 'bg-blue-50 text-blue-600 border-b-2 border-blue-600'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <History size={18} />
+              Activity Log
             </button>
           </div>
         </div>
 
         {/* MAIN CONTENT */}
+        {activeWalletTab === 'activity-log' ? (
+          <CpoActivityLog embedded />
+        ) : activeWalletTab === 'customer-adjustments' ? (
+          <div className="p-6 max-w-5xl mx-auto space-y-6">
+            <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-blue-200 rounded-2xl p-6 shadow-sm">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
+                    <WalletIcon size={24} className="text-blue-600" />
+                    Customer Wallet Adjustments & Account Status
+                  </h2>
+                  <p className="text-sm text-gray-600 mt-1">
+                    Issue office credits or balance corrections, and block or unblock customer accounts across CMS & CoW.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchCustomers}
+                  disabled={customersLoading}
+                  className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                >
+                  <RefreshIcon size={15} className={customersLoading ? 'animate-spin' : ''} />
+                  Refresh Customers
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="text-xs font-semibold text-gray-700">
+                  Search customer
+                  <input
+                    type="text"
+                    value={customerSearch}
+                    onChange={(e) => setCustomerSearch(e.target.value)}
+                    placeholder="Search by name, phone, email, or ID..."
+                    className="mt-1.5 w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-gray-700">
+                  Select customer *
+                  <select
+                    value={selectedCustomerId}
+                    onChange={(e) => setSelectedCustomerId(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  >
+                    <option value="">{customersLoading ? 'Loading customers…' : 'Choose a customer'}</option>
+                    {filteredCustomers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.full_name || c.email || c.id} ({c.phone || 'No phone'}) — {c.status}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {activeCustomer ? (
+                <div className="space-y-6 border-t border-gray-100 pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                    <div>
+                      <p className="font-semibold text-gray-900">{activeCustomer.full_name || 'Unnamed Customer'}</p>
+                      <p className="text-xs text-gray-500">
+                        {activeCustomer.email || '—'} · {activeCustomer.phone || '—'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="rounded-xl bg-white px-3 py-1.5 text-sm font-bold text-gray-900 ring-1 ring-gray-200">
+                        Balance: {formatCurrency(activeCustomer.wallet_balance || 0)}
+                      </span>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${
+                          String(activeCustomer.status || '').toUpperCase() === 'BLOCKED'
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-emerald-100 text-emerald-700'
+                        }`}
+                      >
+                        {activeCustomer.status || 'ACTIVE'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="mb-3 text-sm font-bold text-gray-900">Office Credit / Balance Correction</h3>
+                    <CustomerWalletAdjustmentForm
+                      customer={activeCustomer}
+                      authenticatedRequest={authenticatedRequest}
+                      onSuccess={(res) => {
+                        setCustomers((prev) =>
+                          prev.map((c) =>
+                            c.id === activeCustomer.id ? { ...c, wallet_balance: res.wallet_balance } : c,
+                          ),
+                        );
+                      }}
+                    />
+                  </div>
+
+                  <div className="border-t border-gray-100 pt-4">
+                    <h3 className="mb-3 text-sm font-bold text-gray-900">Account Access Control</h3>
+                    <CustomerBlockControls
+                      customer={activeCustomer}
+                      authenticatedRequest={authenticatedRequest}
+                      onStatusUpdated={(updated) => {
+                        setCustomers((prev) =>
+                          prev.map((c) =>
+                            c.id === activeCustomer.id
+                              ? {
+                                ...c,
+                                status: updated.status,
+                                blocked_reason: updated.blocked_reason ?? null,
+                              }
+                              : c,
+                          ),
+                        );
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p className="py-6 text-center text-sm text-gray-500">
+                  Select a customer above to issue a wallet adjustment or manage account block status.
+                </p>
+              )}
+            </div>
+          </div>
+        ) : (
         <div className="p-6 max-w-5xl mx-auto">
           {/* Page Header */}
           <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-blue-200 rounded-2xl p-6 shadow-sm mb-6">
@@ -692,6 +919,25 @@ const WalletSettings = () => {
                             Buffer amount for pending transactions (whole currency amount)
                           </p>
                         </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                            Stuck-session timeout
+                          </label>
+                          <input
+                            type="number"
+                            name="stuck_session_timeout_minutes"
+                            value={editFormData.stuck_session_timeout_minutes}
+                            onChange={handleEditChange}
+                            placeholder="Use backend default"
+                            step="1"
+                            min="1"
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-gray-50 hover:bg-white"
+                          />
+                          <p className="mt-1 text-xs text-gray-400">
+                            Optional timeout in minutes for sessions that remain stuck. Leave blank to keep the current setting.
+                          </p>
+                        </div>
                       </div>
 
                       {/* Info Box */}
@@ -749,7 +995,7 @@ const WalletSettings = () => {
                     // View Mode
                     <div className="space-y-6">
                       {/* Current Settings Display */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-200">
                           <div className="flex items-center gap-3 mb-2">
                             <PiggyBank size={20} className="text-blue-600" />
@@ -774,6 +1020,20 @@ const WalletSettings = () => {
                             Buffer for pending transactions
                           </p>
                         </div>
+                        <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl p-6 border border-amber-200">
+                          <div className="flex items-center gap-3 mb-2">
+                            <Clock size={20} className="text-amber-600" />
+                            <p className="text-sm font-medium text-gray-700">Stuck-session timeout</p>
+                          </div>
+                          <p className="text-2xl font-bold text-amber-600">
+                            {walletSettings.stuck_session_timeout_minutes
+                              ? `${walletSettings.stuck_session_timeout_minutes} minutes`
+                              : 'Backend default'}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1">
+                            Optional limit for sessions that remain stuck
+                          </p>
+                        </div>
                       </div>
 
                       {/* Information */}
@@ -788,6 +1048,9 @@ const WalletSettings = () => {
                             <ul className="text-sm text-gray-500 mt-2 list-disc list-inside space-y-1">
                               <li><strong>Minimum Balance:</strong> {formatCurrency(walletSettings.wallet_min_balance)}</li>
                               <li><strong>Buffer Balance:</strong> {formatCurrency(walletSettings.wallet_buffer_min_balance)}</li>
+                              <li><strong>Stuck-session timeout:</strong> {walletSettings.stuck_session_timeout_minutes
+                                ? `${walletSettings.stuck_session_timeout_minutes} minutes`
+                                : 'Backend default'}</li>
                             </ul>
                             <p className="text-xs text-gray-400 mt-2">
                               Click "Edit Settings" to update these values
@@ -839,6 +1102,7 @@ const WalletSettings = () => {
             </>
           )}
         </div>
+        )}
       </div>
     </div>
   );

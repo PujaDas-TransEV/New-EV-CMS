@@ -35,7 +35,6 @@ import {
   FileText,
   TrendingUp,
   TrendingDown,
-  DollarSign,
   Battery,
   Smartphone,
   Monitor,

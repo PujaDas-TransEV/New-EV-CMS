@@ -28,7 +28,6 @@ import {
   Trash2,
   Calendar,
   Clock,
-  DollarSign,
   IndianRupee,
   Percent,
   Users,

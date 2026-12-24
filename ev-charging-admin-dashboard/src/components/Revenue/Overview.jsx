@@ -1,6 +1,6 @@
 // src/pages/RevenueManagement.jsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   User, Settings, LogOut, Plus, ChevronDown, Building, Mail, Calendar, Clock,
   Shield, CheckCircle, AlertCircle, X, Layers, MapPin, Globe, Hash, FileText,
@@ -9,9 +9,9 @@ import {
   ArrowRight, Check, Circle, Info, Map, Navigation, Target, List, Grid, Radio,
   RadioButton, Search as SearchIcon, Gauge, Database, RefreshCw, Globe2, Crosshair,
   Compass, AlertTriangle, CreditCard, Banknote, Landmark, File, Users, Server,
-  Activity, BarChart, PieChart, TrendingUp, TrendingDown, DollarSign, Percent,
+  Activity, BarChart, PieChart, TrendingUp, TrendingDown, IndianRupee, Percent,
   Award, Star, UserCheck, UserX, Clock as ClockIcon, Calendar as CalendarIcon,
-  Filter, Download, Printer, Share2, Copy, Link, Wallet, Receipt, Coins, Ticket,
+  Filter, Download, Printer, Share2, Copy, Link, Wallet, Coins, Ticket, Truck,
   GripVertical, ChevronRight as ChevronRightIcon, Minus, Plus as PlusIcon, FileDown,
   ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon2, FileSpreadsheet
 } from 'lucide-react';
@@ -140,6 +140,8 @@ const InvoiceRow = ({ invoice, sessionId, fallbackData, onDownload, downloading 
 
 const RevenueManagement = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isCowMode = location.state?.fromCow === true;
   const { authenticatedRequest, logout, isAuthenticated, user } = useAuth();
 
   const [loading, setLoading] = useState(true);
@@ -192,14 +194,20 @@ const RevenueManagement = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadingMoreWallet, setLoadingMoreWallet] = useState(false);
 
-  const sidebarTabs = [
-    { id: 'overview', label: 'Overview', icon: BarChart, path: '/revenue/overview' },
-    { id: 'driver-tariffs', label: 'Customer Tariffs', icon: Users, path: '/revenue/customer-tariffs' },
-    { id: 'charger-tariffs', label: 'Charger Tariffs', icon: Zap, path: '/revenue/charger-tariffs' },
-    { id: 'aggregation-fee', label: 'Hub Tariffs', icon: Layers, path: '/revenue/hub-tariffs' },
-    { id: 'tax', label: 'Tax', icon: Percent, path: '/revenue/tax' },
-    { id: 'settings', label: 'Settings', icon: Settings, path: '/revenue/settings' }
-  ];
+  const sidebarTabs = isCowMode
+    ? [
+        { id: 'overview', label: 'Overview', icon: BarChart, path: '/revenue/overview' },
+        { id: 'tax', label: 'Tax', icon: Percent, path: '/revenue/tax' },
+        { id: 'settings', label: 'Settings', icon: Settings, path: '/revenue/settings' }
+      ]
+    : [
+        { id: 'overview', label: 'Overview', icon: BarChart, path: '/revenue/overview' },
+        { id: 'driver-tariffs', label: 'Customer Tariffs', icon: Users, path: '/revenue/customer-tariffs' },
+        { id: 'charger-tariffs', label: 'Charger Tariffs', icon: Zap, path: '/revenue/charger-tariffs' },
+        { id: 'aggregation-fee', label: 'Hub Tariffs', icon: Layers, path: '/revenue/hub-tariffs' },
+        { id: 'tax', label: 'Tax', icon: Percent, path: '/revenue/tax' },
+        { id: 'settings', label: 'Settings', icon: Settings, path: '/revenue/settings' }
+      ];
 
   const periodOptions = [
     { value: 'all', label: 'All Time' },
@@ -672,7 +680,7 @@ const RevenueManagement = () => {
       return (
         <div className="flex flex-col items-center justify-center py-16">
           <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-            <Receipt className="w-10 h-10 text-gray-300" />
+            <IndianRupee className="w-10 h-10 text-gray-300" />
           </div>
           <p className="text-lg font-semibold text-gray-600">No Data Found</p>
           <p className="text-sm text-gray-400 mt-1">No charger transactions available for the selected filters</p>
@@ -954,7 +962,7 @@ const RevenueManagement = () => {
                   key={tab.id}
                   onClick={() => {
                     setActiveTab(tab.id);
-                    if (tab.id !== 'overview') navigate(tab.path);
+                    if (tab.id !== 'overview') navigate(tab.path, { state: { fromCow: isCowMode, fromCms: !isCowMode } });
                   }}
                   className={`px-4 py-3 text-sm font-medium border-b-2 transition-all duration-200 flex items-center gap-2 whitespace-nowrap ${
                     isActive ? 'border-green-600 text-green-700 bg-green-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'

@@ -1,6 +1,6 @@
 // src/components/Revenue/Tax.jsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   Settings,
@@ -23,10 +23,8 @@ import {
   Layers,
   Grid,
   List,
-  DollarSign,
   Percent,
   IndianRupee,
-  Receipt,
   BarChart,
   PieChart,
   Zap,
@@ -86,6 +84,8 @@ const API_CONFIG = {
 
 const Tax = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isCowMode = location.state?.fromCow === true;
 
   const {
     authenticatedRequest,
@@ -152,44 +152,65 @@ const Tax = () => {
   const [formErrors, setFormErrors] = useState({});
 
   // Tabs configuration
-  const tabs = [
-    {
-      id: 'overview',
-      label: 'Overview',
-      icon: BarChart,
-      path: '/revenue/overview',
-    },
-    {
-      id: 'driver_tariffs',
-      label: 'Customer Tariffs',
-      icon: Users,
-      path: '/revenue/customer-tariffs',
-    },
-    {
-      id: 'charger_tariffs',
-      label: 'Charger Tariffs',
-      icon: Zap,
-      path: '/revenue/charger-tariffs',
-    },
-    {
-      id: 'hub_tariffs',
-      label: 'Hub Tariffs',
-      icon: Layers,
-      path: '/revenue/hub-tariffs',
-    },
-    {
-      id: 'tax',
-      label: 'Tax',
-      icon: Receipt,
-      path: '/revenue/tax',
-    },
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: Settings,
-      path: '/revenue/settings',
-    },
-  ];
+  const tabs = isCowMode
+    ? [
+        {
+          id: 'overview',
+          label: 'Overview',
+          icon: BarChart,
+          path: '/revenue/overview',
+        },
+        {
+          id: 'tax',
+          label: 'Tax',
+          icon: IndianRupee,
+          path: '/revenue/tax',
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          icon: Settings,
+          path: '/revenue/settings',
+        },
+      ]
+    : [
+        {
+          id: 'overview',
+          label: 'Overview',
+          icon: BarChart,
+          path: '/revenue/overview',
+        },
+        {
+          id: 'driver_tariffs',
+          label: 'Customer Tariffs',
+          icon: Users,
+          path: '/revenue/customer-tariffs',
+        },
+        {
+          id: 'charger_tariffs',
+          label: 'Charger Tariffs',
+          icon: Zap,
+          path: '/revenue/charger-tariffs',
+        },
+        {
+          id: 'hub_tariffs',
+          label: 'Hub Tariffs',
+          icon: Layers,
+          path: '/revenue/hub-tariffs',
+        },
+        {
+          id: 'tax',
+          label: 'Tax',
+          icon: IndianRupee,
+          path: '/revenue/tax',
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          icon: Settings,
+          path: '/revenue/settings',
+        },
+      ];
 
   // --------------------------------------------------
   // FETCH DATA
@@ -859,7 +880,7 @@ const Tax = () => {
   // --------------------------------------------------
 
   const handleCreateGST = () => {
-    navigate('/revenue/add-gst');
+    navigate('/revenue/add-gst', { state: { fromCow: isCowMode, fromCms: !isCowMode } });
   };
 
   const handleLogout = async () => {
@@ -884,7 +905,7 @@ const Tax = () => {
   ) => {
     if (tabId === 'tax') return;
 
-    navigate(path);
+    navigate(path, { state: { fromCow: isCowMode, fromCms: !isCowMode } });
   };
 
   const formatDate = (dateString) => {
@@ -1210,7 +1231,7 @@ const Tax = () => {
         {/* HEADER */}
         <div className="p-4 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-blue-600" />
+            <IndianRupee className="w-5 h-5 text-blue-600" />
 
             <h3 className="font-semibold text-gray-900 text-base">
               GST Profile Details
@@ -1438,7 +1459,7 @@ const Tax = () => {
                           Total GST
                         </span>
 
-                        <Receipt
+                        <IndianRupee
                           size={17}
                           className="text-green-600"
                         />
@@ -1557,6 +1578,7 @@ const Tax = () => {
           )}
 
           {/* ASSIGNED HUBS */}
+          {!isCowMode && (
           <div className="border-t border-gray-200 pt-5">
 
             <div className="flex items-center justify-between mb-3">
@@ -1682,6 +1704,7 @@ const Tax = () => {
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
     );
@@ -1956,7 +1979,7 @@ const Tax = () => {
                     0 ? (
                     <div className="text-center py-8">
 
-                      <Receipt className="w-12 h-12 text-gray-300 mx-auto mb-2" />
+                      <IndianRupee className="w-12 h-12 text-gray-300 mx-auto mb-2" />
 
                       <p className="text-gray-500 text-sm">
                         No GST profiles
@@ -2129,7 +2152,7 @@ const Tax = () => {
               ) : (
                 <div className="text-center py-12 bg-white rounded-2xl border-2 border-dashed border-gray-200">
 
-                  <Receipt className="w-16 h-16 text-gray-300 mx-auto mb-3" />
+                  <IndianRupee className="w-16 h-16 text-gray-300 mx-auto mb-3" />
 
                   <p className="text-gray-500 font-medium">
                     Select a GST Profile
@@ -2183,7 +2206,7 @@ const Tax = () => {
 
                     <div className="flex items-center gap-2">
 
-                      <Receipt className="w-5 h-5 text-blue-600" />
+                      <IndianRupee className="w-5 h-5 text-blue-600" />
 
                       <h3 className="text-lg font-semibold text-gray-900">
                         Edit GST Profile
