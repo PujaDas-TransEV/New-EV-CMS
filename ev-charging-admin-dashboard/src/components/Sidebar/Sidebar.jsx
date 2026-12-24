@@ -560,7 +560,7 @@
 // export default Sidebar;
 
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../Authentication/AuthContext";
 import {
@@ -591,6 +591,7 @@ let orgFetchPromise = null;
 
 let cachedCowAccess = null;     // { enabled, eligible, ... } once resolved
 let cowAccessPromise = null;    // in-flight dedupe
+let savedSidebarScrollTop = 0;  // preserve sidebar scroll across page mounts
 
 // ------------------------------------------------------------------
 // Menu definitions
@@ -722,6 +723,7 @@ const isCowUsable = (access) =>
 // ------------------------------------------------------------------
 const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
   const [isExpanded, setIsExpanded] = useState(true);
+  const navRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   const { authenticatedRequest, logout, isRefreshing, isAuthenticated, user } = useAuth();
@@ -852,6 +854,12 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
       setOpenProduct('cow');
     }
   }, [location.pathname, location.state, cowEntitlement]);
+
+  useLayoutEffect(() => {
+    if (navRef.current && savedSidebarScrollTop > 0) {
+      navRef.current.scrollTop = savedSidebarScrollTop;
+    }
+  }, [openProduct, cowEntitlement, location.pathname]);
 
   // ------------------------- logout -------------------------
   const handleLogoutClick = () => {
@@ -1004,7 +1012,13 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
         )}
 
         {/* ---------- NAV ---------- */}
-        <nav className="mt-4 flex-1 px-3 overflow-y-auto max-h-[calc(100vh-260px)] sidebar-scroll">
+        <nav
+          ref={navRef}
+          onScroll={(e) => {
+            savedSidebarScrollTop = e.currentTarget.scrollTop;
+          }}
+          className="mt-4 flex-1 px-3 overflow-y-auto max-h-[calc(100vh-260px)] sidebar-scroll"
+        >
           {/* ============ CMS SECTION ============ */}
           {canShowCms && (!isExpanded || openProduct === 'cms') && (
             <div className="space-y-1">
