@@ -26,8 +26,9 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../Authentication/AuthContext';
+import CowDriverOffersPanel from './CowDriverOffersPanel';
 import {
   COW_MULTI_DUTY_POLICIES_ENABLED,
   cowDriverTabs,
@@ -599,6 +600,11 @@ function DriverDetails({
                   </button>
                 </div>
               )}
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-slate-200 p-4">
+              <h3 className="mb-3 text-sm font-bold text-slate-900">Roaming Offers</h3>
+              <CowDriverOffersPanel driverId={getDriverId(profile)} />
             </div>
           </div>
         )}
@@ -1203,6 +1209,7 @@ export default function ChargerOnWheels() {
   const [cursor, setCursor] = useState('');
   const [nextCursor, setNextCursor] = useState(null);
   const [selectedDriver, setSelectedDriver] = useState(null);
+  const [searchParams] = useSearchParams();
   const [driverDetails, setDriverDetails] = useState(null);
   const [duties, setDuties] = useState([]);
   const [dutyNextCursor, setDutyNextCursor] = useState(null);
@@ -1433,6 +1440,16 @@ export default function ChargerOnWheels() {
       setDetailsLoading(false);
     }
   }, [authenticatedRequest, fetchDriverDocuments]);
+
+  useEffect(() => {
+    const requestedDriverId = searchParams.get('driver_id');
+    if (!requestedDriverId || !drivers.length) return;
+    if (getDriverId(selectedDriver) === requestedDriverId) return;
+    const match = drivers.find((d) => getDriverId(d) === requestedDriverId);
+    if (match) {
+      fetchDriverDetails(match);
+    }
+  }, [searchParams, drivers, selectedDriver, fetchDriverDetails]);
 
   const loadMoreDuties = useCallback(async () => {
     const driverId = getDriverId(driverDetails || selectedDriver);

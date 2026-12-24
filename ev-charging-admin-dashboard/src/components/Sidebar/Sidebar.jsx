@@ -602,7 +602,7 @@ const CMS_MENU = [
   { name: "Customers & Vehicles", icon: FaUsers, path: "/customers" },
   { name: "Alerts", icon: FaBell, path: "/alerts" },
   { name: "Reports & Analytics", icon: FaChartBar, path: "/reports" },
-  { name: "App Management", icon: FaMobileAlt, path: "/app-management" },
+  { name: "System Management", icon: FaMobileAlt, path: "/app-management" },
   { name: "Support Tickets", icon: FaTicketAlt, path: "/support-ticket" },
   { name: "Help & Support", icon: FaHeadset, path: "/help-support" },
   { name: "Payment Gateway", icon: FaWallet, path: "/payment-integration", adminOnly: true },
@@ -618,7 +618,7 @@ const COW_BOTTOM_MENU = [
   { name: "Revenue Management", icon: FaWallet, path: "/revenue/overview" },
   { name: "Customers & Vehicles", icon: FaUsers, path: "/customers" },
   { name: "Reports & Analytics", icon: FaChartBar, path: "/reports" },
-  { name: "App Management", icon: FaMobileAlt, path: "/app-management" },
+  { name: "System Management", icon: FaMobileAlt, path: "/app-management" },
   { name: "Alerts", icon: FaBell, path: "/alerts" },
   { name: "Help & Support", icon: FaHeadset, path: "/help-support" },
   { name: "Payment Gateway", icon: FaWallet, path: "/payment-integration", adminOnly: true },
@@ -631,10 +631,12 @@ const COW_MENU = [
     icon: FaIdCard,
     path: "/charger-on-wheels",
     paths: [
+      "/charger-on-wheels/driver-board",
       "/charger-on-wheels",
       "/charger-on-wheels/duty-policy",
     ],
     children: [
+      { name: "Driver Board", path: "/charger-on-wheels/driver-board" },
       { name: "Drivers", path: "/charger-on-wheels" },
       { name: "Duty Policies", path: "/charger-on-wheels/duty-policy" },
     ],
@@ -644,6 +646,7 @@ const COW_MENU = [
     icon: FaLayerGroup,
     path: "/charger-on-wheels/zones",
     paths: [
+      "/charger-on-wheels/van-board",
       "/charger-on-wheels/zones",
       "/charger-on-wheels/vehicles",
       "/charger-on-wheels/pairable-chargers",
@@ -653,6 +656,7 @@ const COW_MENU = [
       "/charger-on-wheels/telemetry",
     ],
     children: [
+      { name: "Van Board", path: "/charger-on-wheels/van-board" },
       { name: "Service Zones", path: "/charger-on-wheels/zones" },
       { name: "Service Vehicles", path: "/charger-on-wheels/vehicles" },
       { name: "CoW Chargers", path: "/charger-on-wheels/pairable-chargers" },

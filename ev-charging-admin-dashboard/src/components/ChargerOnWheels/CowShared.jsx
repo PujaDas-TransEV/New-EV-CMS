@@ -31,6 +31,7 @@ export const cowConfigurationTabs = [
 ];
 
 export const cowFleetTabs = [
+  { key: 'van-board', label: 'Van board', path: '/charger-on-wheels/van-board', icon: Truck },
   { key: 'zones', label: 'Service zones', path: '/charger-on-wheels/zones', icon: MapPinned },
   { key: 'fleet', label: 'Service vehicles', path: '/charger-on-wheels/vehicles', icon: Truck },
   { key: 'chargers', label: 'CoW chargers', path: '/charger-on-wheels/pairable-chargers', icon: Zap },
@@ -43,6 +44,7 @@ export const cowUnitTabs = [
 ];
 
 export const cowDriverTabs = [
+  { key: 'driver-board', label: 'Driver board', path: '/charger-on-wheels/driver-board', icon: UsersRound },
   { key: 'drivers', label: 'Drivers', path: '/charger-on-wheels', icon: UsersRound },
   { key: 'policy', label: 'Duty policies', path: '/charger-on-wheels/duty-policy', icon: Settings2 },
 ];
