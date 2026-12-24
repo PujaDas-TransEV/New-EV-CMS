@@ -29,6 +29,7 @@ import {
   responseJson,
   secondaryButtonClass,
 } from '../CowShared';
+import CowDriverOffersPanel from '../DriversPolicies/CowDriverOffersPanel';
 
 const ROAMING_API = `${COW_API}/roaming`;
 
@@ -150,6 +151,7 @@ export default function CowRoamingBookings() {
   const [actionSaving, setActionSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [noteDownloadingId, setNoteDownloadingId] = useState(null);
+  const [offersModalDriver, setOffersModalDriver] = useState(null);
 
   const handleDownloadBookingNote = async (bookingId, kind, note) => {
     if (!bookingId || !note?.id) return;
@@ -750,11 +752,11 @@ export default function CowRoamingBookings() {
                           <button
                             type="button"
                             className={secondaryButtonClass}
-                            onClick={() => {
-                              setBoardDriverId(row.driver.id);
-                              setBoardStatus('');
-                              setActiveTab('board');
-                            }}
+                            onClick={() => setOffersModalDriver({
+                              id: row.driver.id,
+                              name: row.driver.name || 'Driver',
+                              phone: row.driver.phone || '',
+                            })}
                           >
                             View offered
                           </button>
@@ -767,6 +769,18 @@ export default function CowRoamingBookings() {
             </div>
           )}
         </section>
+      )}
+
+      {/* Driver Roaming Offers Modal */}
+      {offersModalDriver && (
+        <CowModal
+          title={`${offersModalDriver.name} — Roaming Offers`}
+          subtitle={offersModalDriver.phone || 'Offer history & outcomes'}
+          onClose={() => setOffersModalDriver(null)}
+          wide
+        >
+          <CowDriverOffersPanel driverId={offersModalDriver.id} />
+        </CowModal>
       )}
 
       {/* Booking detail modal */}
