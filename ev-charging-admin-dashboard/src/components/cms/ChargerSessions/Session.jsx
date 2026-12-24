@@ -32,7 +32,8 @@ import {
   BatteryMedium,
   BatteryLow,
   BatteryFull,
-  Calendar as CalendarIcon
+  Calendar as CalendarIcon,
+  Download
 } from 'lucide-react';
 import Sidebar from '../../Sidebar/Sidebar';
 
