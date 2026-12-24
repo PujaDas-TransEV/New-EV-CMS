@@ -670,12 +670,13 @@ const Drivers = () => {
 
   const handleTabClick = (tabId) => {
     setActiveTab(tabId);
+    const navState = location.state?.fromCow === true ? { state: { fromCow: true } } : undefined;
     if (tabId === 'alerts') {
-      navigate('/customer-alerts');
+      navigate('/customer-alerts', navState);
     } else if (tabId === 'groups') {
-      navigate('/customer-groups');
+      navigate('/customer-groups', navState);
     } else if (tabId === 'vehicles') {
-      navigate('/vehicles');
+      navigate('/vehicles', navState);
     }
   };
 

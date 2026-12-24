@@ -685,6 +685,27 @@ const COW_MENU = [
 const isCoWPath = (pathname, state) =>
   pathname.startsWith('/charger-on-wheels') || state?.fromCow === true;
 
+const SHARED_COW_ROUTES = [
+  '/customers',
+  '/vehicles',
+  '/customer-alerts',
+  '/customer-groups',
+  '/add-customer-group',
+  '/revenue',
+  '/reports',
+  '/app-management',
+  '/alerts',
+  '/help-support',
+  '/payment-integration',
+  '/user-access',
+  '/profile',
+  '/organization',
+  '/support-ticket',
+];
+
+const isSharedCowRoute = (pathname) =>
+  SHARED_COW_ROUTES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+
 // CoW access is only "on" when BOTH enabled AND eligible are true.
 const resolveCowAccess = (body) => ({
   enabled: body?.enabled === true,
@@ -715,9 +736,14 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
   // 'loading' | 'enabled' | 'disabled'
   const [cowEntitlement, setCowEntitlement] = useState('loading');
 
-  const [openProduct, setOpenProduct] = useState(
-    isCoWPath(location.pathname, location.state) ? 'cow' : 'cms'
-  );
+  const [openProduct, setOpenProduct] = useState(() => {
+    if (isCoWPath(location.pathname, location.state)) return 'cow';
+    if (location.state?.fromCms === true) return 'cms';
+    if (isSharedCowRoute(location.pathname) && sessionStorage.getItem('sidebarProductMode') === 'cow') {
+      return 'cow';
+    }
+    return 'cms';
+  });
   const [cowGroupOpen, setCowGroupOpen] = useState(() =>
     COW_MENU.reduce((acc, g) => ({
       ...acc,
@@ -811,6 +837,7 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
   useEffect(() => {
     if (cowEntitlement !== 'enabled') return;
     if (isCoWPath(location.pathname, location.state)) {
+      sessionStorage.setItem('sidebarProductMode', 'cow');
       setOpenProduct('cow');
       setCowGroupOpen(
         COW_MENU.reduce((acc, g) => ({
@@ -818,8 +845,11 @@ const Sidebar = ({ isDarkMode = false, onThemeToggle }) => {
           [g.name]: Boolean(g.paths?.some((p) => location.pathname === p)),
         }), {})
       );
-    } else if (location.state?.fromCms === true) {
+    } else if (location.state?.fromCms === true || !isSharedCowRoute(location.pathname)) {
+      sessionStorage.setItem('sidebarProductMode', 'cms');
       setOpenProduct('cms');
+    } else if (sessionStorage.getItem('sidebarProductMode') === 'cow') {
+      setOpenProduct('cow');
     }
   }, [location.pathname, location.state, cowEntitlement]);
 
