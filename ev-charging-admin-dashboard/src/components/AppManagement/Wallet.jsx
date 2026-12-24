@@ -1,7 +1,7 @@
 
 // src/components/Revenue/WalletSettings.jsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../Authentication/AuthContext';
 import {
   Settings,
@@ -139,11 +139,13 @@ import {
   Save as SaveIcon,
   AppWindow,
   History,
+  WifiOff,
   Smartphone as SmartphoneIcon,
   RefreshCw as RefreshIcon
 } from 'lucide-react';
 import Sidebar from '../Sidebar/Sidebar';
 import CpoActivityLog from '../ActivityLog/CpoActivityLog';
+import CowOfflineChargersPanel from '../ChargerOnWheels/ZonesPricing/CowOfflineChargersPanel';
 import {
   CustomerBlockControls,
   CustomerWalletAdjustmentForm,
@@ -162,6 +164,8 @@ const API_CONFIG = {
 
 const WalletSettings = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isCowMode = location.state?.fromCow === true || sessionStorage.getItem('sidebarProductMode') === 'cow';
   const { authenticatedRequest, logout, isRefreshing, isAuthenticated, user } = useAuth();
   
   const [activeWalletTab, setActiveWalletTab] = useState('settings');
@@ -522,7 +526,9 @@ const WalletSettings = () => {
                 <h1 className="text-2xl font-bold text-gray-800">System Management</h1>
                 <span className="text-gray-300 text-xl">/</span>
                 <span className="text-sm text-blue-600 font-medium mt-1">
-                  {activeWalletTab === 'activity-log'
+                  {activeWalletTab === 'offline-van-chargers'
+                    ? 'Offline Van Chargers'
+                    : activeWalletTab === 'activity-log'
                     ? 'Activity Log'
                     : activeWalletTab === 'customer-adjustments'
                       ? 'Customer Wallet & Account'
@@ -595,11 +601,27 @@ const WalletSettings = () => {
               <History size={18} />
               Activity Log
             </button>
+            {isCowMode && (
+              <button
+                type="button"
+                onClick={() => setActiveWalletTab('offline-van-chargers')}
+                className={`flex items-center gap-2 px-5 py-4 rounded-t-xl text-sm font-medium transition ${
+                  activeWalletTab === 'offline-van-chargers'
+                    ? 'bg-emerald-50 text-emerald-700 border-b-2 border-emerald-600'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                }`}
+              >
+                <WifiOff size={18} />
+                Offline Van Chargers
+              </button>
+            )}
           </div>
         </div>
 
         {/* MAIN CONTENT */}
-        {activeWalletTab === 'activity-log' ? (
+        {activeWalletTab === 'offline-van-chargers' && isCowMode ? (
+          <CowOfflineChargersPanel />
+        ) : activeWalletTab === 'activity-log' ? (
           <CpoActivityLog embedded />
         ) : activeWalletTab === 'customer-adjustments' ? (
           <div className="p-6 max-w-5xl mx-auto space-y-6">
