@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../Authentication/AuthContext';
 import {
   CustomerWalletAdjustmentForm,
@@ -241,6 +241,7 @@ const API_CONFIG = {
 
 const Drivers = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { 
     authenticatedRequest, 
     logout, 
