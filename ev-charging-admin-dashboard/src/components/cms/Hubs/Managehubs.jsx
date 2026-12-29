@@ -1,5 +1,5 @@
 // src/components/Hubs/Managehubs.jsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../Authentication/AuthContext';
 import {
@@ -9,35 +9,15 @@ import {
   Plus,
   ChevronDown,
   Building,
-  Mail,
-  Calendar,
   Clock,
-  Shield,
   CheckCircle,
   AlertCircle,
-  X,
   Layers,
   MapPin,
   Globe,
-  Hash,
-  FileText,
-  ExternalLink,
   Search,
-  Phone,
   Loader2,
-  Home,
-  Menu,
-  Link as LinkIcon,
-  ArrowLeft,
-  Edit,
-  Trash2,
-  Power,
-  Wifi,
-  Zap,
-  MoreVertical,
-  Eye,
-  ChevronLeft,
-  ChevronRight
+  Menu
 } from 'lucide-react';
 import Sidebar from '../../Sidebar/Sidebar';
 
@@ -69,7 +49,7 @@ const ManageHubs = () => {
   const [userData, setUserData] = useState(null);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [showAddMenu, setShowAddMenu] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const [, setLoggingOut] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   
@@ -96,6 +76,7 @@ const ManageHubs = () => {
       return;
     }
     fetchUserInfo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, navigate]);
 
   // Fetch hubs on load
@@ -103,6 +84,7 @@ const ManageHubs = () => {
     if (userData) {
       fetchHubs();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userData]);
 
   // If hubId exists, redirect to HubDetails page
@@ -216,19 +198,6 @@ const ManageHubs = () => {
 
   const handleThemeToggle = () => setIsDarkMode(!isDarkMode);
 
-  // Format date
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleString('en-US', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
   const formatDateShort = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
@@ -236,35 +205,6 @@ const ManageHubs = () => {
       month: 'short',
       day: 'numeric'
     });
-  };
-
-  // Get status color - based on hub status (ACTIVE, PENDING, INACTIVE)
-  const getStatusColor = (status) => {
-    const colors = {
-      'ACTIVE': 'bg-green-100 text-green-800 border-green-200',
-      'PENDING': 'bg-yellow-100 text-yellow-800 border-yellow-200',
-      'INACTIVE': 'bg-red-100 text-red-800 border-red-200',
-      'SUSPENDED': 'bg-red-100 text-red-800 border-red-200',
-      'active': 'bg-green-100 text-green-800 border-green-200',
-      'inactive': 'bg-red-100 text-red-800 border-red-200',
-      'pending': 'bg-yellow-100 text-yellow-800 border-yellow-200'
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800 border-gray-200';
-  };
-
-  // Get status icon
-  const getStatusIcon = (status) => {
-    switch(status?.toUpperCase()) {
-      case 'ACTIVE':
-        return <CheckCircle className="w-3 h-3" />;
-      case 'PENDING':
-        return <Clock className="w-3 h-3" />;
-      case 'INACTIVE':
-      case 'SUSPENDED':
-        return <AlertCircle className="w-3 h-3" />;
-      default:
-        return <AlertCircle className="w-3 h-3" />;
-    }
   };
 
   // Filter hubs based on search

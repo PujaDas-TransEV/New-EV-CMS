@@ -1,10 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import {
-  Bell,
   MapPin,
   Zap,
-  Power,
-  AlertTriangle,
   X,
   RefreshCw,
   Wifi,
@@ -12,8 +9,6 @@ import {
   Plug,
   Battery,
   Building,
-  Users,
-  Server,
   Activity,
   IndianRupee,
   CheckCircle,
@@ -25,60 +20,26 @@ import {
   User as UserIcon,
   Plus,
   ChevronDown,
-  ChevronRight,
-  Menu,
   Grid,
   List,
   Eye,
   EyeOff,
   GripVertical,
   Search,
-  Filter,
   Globe,
-  Smartphone,
-  Monitor,
-  Cloud,
-  Shield,
   Clock,
-  Home,
-  BarChart3,
-  Layers,
-  Upload,
-  Download,
-  Edit,
-  Trash2,
-  MoreVertical,
   Circle,
   CircleDot,
   CircleOff,
-  CircleCheck as CircleCheckIcon,
-  CircleAlert,
-  CirclePower,
-  CircleSlash,
   CircleX,
   Wallet,
   Map,
   Signal,
-  SignalHigh,
-  SignalLow,
-  SignalMedium,
-  SignalZero,
-  PowerOff,
-  Power as PowerIcon,
-  RefreshCcw,
   Info,
-  Sparkles,
-  Gauge,
-  Radar,
-  Navigation,
-  Locate,
-  Compass,
   ChevronLeft,
   CheckCircleIcon,
   TrendingDown,
-  Minus,
   ChevronRight as ChevronRightIcon,
-  ExternalLink,
   Maximize2,
   Inbox,
   ArrowRight,
@@ -86,7 +47,6 @@ import {
 } from "lucide-react";
 import {
   ComposedChart,
-  Line,
   Area,
   Bar,
   XAxis,
@@ -657,8 +617,8 @@ const Dashboard = () => {
   const [showHubDropdown, setShowHubDropdown] = useState(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [showAddMenu, setShowAddMenu] = useState(false);
-  const [connectorFilter, setConnectorFilter] = useState("All");
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [connectorFilter] = useState("All");
+  const [refreshKey] = useState(0);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [hubChargersMap, setHubChargersMap] = useState({});
   const [ocppStatusFilter, setOcppStatusFilter] = useState("All");
@@ -671,16 +631,15 @@ const Dashboard = () => {
 
   const [fleetData, setFleetData] = useState(null);
   const [chargers, setChargers] = useState([]);
-  const [chargerDetails, setChargerDetails] = useState({});
   const [hubs, setHubs] = useState([]);
   const [analyticsData, setAnalyticsData] = useState(null);
   const [hubChargers, setHubChargers] = useState([]);
-  const [loadingFleet, setLoadingFleet] = useState(false);
+  const [, setLoadingFleet] = useState(false);
   const [loadingChargers, setLoadingChargers] = useState(false);
-  const [loadingHubs, setLoadingHubs] = useState(false);
+  const [, setLoadingHubs] = useState(false);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [loadingHubChargers, setLoadingHubChargers] = useState(false);
-  const [error, setError] = useState('');
+  const [, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
 
   // ✅ Live update state — for showing a subtle "updated X ago" indicator
@@ -1408,7 +1367,6 @@ const Dashboard = () => {
   };
 
   const analyticsSummary = getAnalyticsSummary();
-  const stats = getFleetStats();
   const liveConnectorStats = getLiveConnectorStats();
 
   const liveOnlineFromList = useMemo(() => {

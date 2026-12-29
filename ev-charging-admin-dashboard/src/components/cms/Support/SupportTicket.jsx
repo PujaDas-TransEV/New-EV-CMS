@@ -11,112 +11,21 @@ import {
   Search,
   Filter,
   Activity,
-  Clock,
-  Calendar,
-  MapPin,
-  Globe,
-  Shield,
   CheckCircle,
   AlertCircle,
   X,
-  ArrowLeft,
   RefreshCw,
-  Download,
-  Zap,
-  Plug,
-  Wifi,
-  WifiOff,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
   Eye,
-  MoreVertical,
-  FileText,
-  TrendingUp,
-  TrendingDown,
-  Battery,
-  Smartphone,
-  Monitor,
-  Server,
   Circle,
-  CircleDot,
-  CircleCheck,
-  CircleX,
-  Grid,
-  List,
-  Info,
-  Link,
-  ExternalLink,
-  Database,
-  IndianRupee,
-  CalendarDays,
-  Timer,
-  Layers,
-  Receipt,
-  BarChart,
-  PieChart,
-  User as UserIcon,
-  Award,
-  Star,
-  Crown,
-  Wallet,
-  CreditCard,
-  Cloud,
-  Cpu,
-  HardDrive,
-  Network,
-  Radio,
-  Bluetooth,
-  Thermometer,
-  Wind,
-  Droplet,
-  Sun,
-  Moon,
-  CloudRain,
-  CloudSnow,
-  CloudLightning,
-  CloudWind,
-  CloudFog,
-  CloudDrizzle,
-  CloudHail,
-  CloudSleet,
-  CloudThunder,
-  CloudTornado,
-  CloudHurricane,
-  CloudTyphoon,
-  CloudCyclone,
-  CloudStorm,
-  CloudRainbow,
-  CloudSun,
-  CloudMoon,
-  CloudStar,
-  CloudComet,
-  CloudAsteroid,
-  CloudMeteor,
-  CloudGalaxy,
-  CloudUniverse,
-  CloudMultiverse,
-  ToggleLeft,
-  ToggleRight,
-  Sliders,
-  Settings as SettingsIcon,
-  LineChart,
-  TrendingUp as TrendingUpIcon,
-  Award as AwardIcon,
-  Star as StarIcon,
-  Crown as CrownIcon,
-  RadioTower,
-  History,
-  Ticket,
-  MessageSquare,
-  Paperclip,
-  Send,
-  Check,
-  Clock as ClockIcon,
   HelpCircle,
+  Info,
+  Zap,
+  Ticket,
+  Send,
+  Clock as ClockIcon,
   AlertTriangle as AlertTriangleIcon,
   CheckCircle as CheckCircleIcon2,
-  Copy,
   RefreshCw as RefreshIcon
 } from 'lucide-react';
 import Sidebar from '../../Sidebar/Sidebar';
@@ -181,36 +90,11 @@ const getTicketStatusDisplayName = (status) => {
   return statusMap[status] || status || 'Unknown';
 };
 
-const getPriorityColor = (priority) => {
-  const colors = {
-    'LOW': 'bg-gray-100 text-gray-600 border-gray-200',
-    'MEDIUM': 'bg-blue-100 text-blue-700 border-blue-200',
-    'HIGH': 'bg-orange-100 text-orange-700 border-orange-200',
-    'URGENT': 'bg-red-100 text-red-700 border-red-200'
-  };
-  return colors[priority] || 'bg-gray-100 text-gray-600 border-gray-200';
-};
-
-const getPriorityDisplayName = (priority) => {
-  const priorityMap = {
-    'LOW': 'Low',
-    'MEDIUM': 'Medium',
-    'HIGH': 'High',
-    'URGENT': 'Urgent'
-  };
-  return priorityMap[priority] || priority || 'Low';
-};
-
-// ============================================================================
-// Permission Check Helper
-// ============================================================================
 const can = (access, permission) => {
   return access?.effective?.includes(permission) || false;
 };
 
-// ============================================================================
-// Ticket Detail Modal
-// ============================================================================
+
 const TicketDetailModal = React.memo(({
   showDetailModal,
   selectedTicket,
@@ -245,7 +129,7 @@ const TicketDetailModal = React.memo(({
       }, 300);
       return () => clearTimeout(timer);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  
   }, [showDetailModal]);
 
   if (!selectedTicket) return null;
@@ -430,9 +314,7 @@ const TicketDetailModal = React.memo(({
   );
 });
 
-// ============================================================================
-// Main Component
-// ============================================================================
+
 const Support = () => {
   const navigate = useNavigate();
   const {
@@ -467,7 +349,6 @@ const Support = () => {
   const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const [statusFilter, setStatusFilter] = useState('All');
-  const [priorityFilter, setPriorityFilter] = useState('All');
 
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -484,7 +365,7 @@ const Support = () => {
     priority: 'MEDIUM'
   });
 
-  // ---- FETCHERS -------------------------------------------------------------
+
 
   const fetchUserInfo = useCallback(async () => {
     try {
@@ -626,6 +507,7 @@ const Support = () => {
     } finally {
       setLoadingDetail(false);
     }
+  
   }, [authenticatedRequest]);
 
   const replyToTicket = useCallback(async () => {
@@ -681,6 +563,7 @@ const Support = () => {
     } finally {
       setSubmittingReply(false);
     }
+ 
   }, [authenticatedRequest, replyText, selectedTicket, idempotencyKey, fetchTickets]);
 
   const createTicket = useCallback(async (subject, body) => {
@@ -716,10 +599,10 @@ const Support = () => {
     } finally {
       setCreatingTicket(false);
     }
+   
   }, [authenticatedRequest, fetchTickets]);
 
-  // ---- UI HELPERS -----------------------------------------------------------
-
+ 
   const showToastMessage = useCallback((message, type = 'success') => {
     setShowToast({ visible: true, message, type });
     setTimeout(() => {
@@ -743,12 +626,6 @@ const Support = () => {
     setShowDetailModal(false);
     setSelectedTicket(null);
     setReplyText('');
-    setError('');
-  };
-
-  const closeCreateModal = () => {
-    setShowCreateModal(false);
-    setNewTicket({ subject: '', body: '', priority: 'MEDIUM' });
     setError('');
   };
 
@@ -797,9 +674,7 @@ const Support = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
-  // ---- DERIVED --------------------------------------------------------------
-
-  const filteredTickets = useMemo(() => {
+   const filteredTickets = useMemo(() => {
     let result = tickets;
 
     if (searchQuery) {
@@ -819,7 +694,6 @@ const Support = () => {
     return result;
   }, [tickets, searchQuery]);
 
-  const canRead = can(accessData, 'support.read');
   const canCreate = can(accessData, 'support.create');
   const canReply = can(accessData, 'support.reply');
 
@@ -832,7 +706,7 @@ const Support = () => {
     return strId;
   };
 
-  // ---- TOAST ---------------------------------------------------------------
+  
 
   const Toast = () => {
     if (!showToast.visible) return null;
@@ -851,7 +725,7 @@ const Support = () => {
     );
   };
 
-  // ---- MENUS ---------------------------------------------------------------
+ 
 
   const SettingsMenu = () => (
     <div className="absolute top-full right-0 mt-2 bg-white rounded-2xl w-80 shadow-2xl border border-gray-100 z-50 overflow-hidden">
@@ -968,8 +842,7 @@ const Support = () => {
     </div>
   );
 
-  // ---- CREATE MODAL ---------------------------------------------------------
-
+ 
   const CreateTicketModal = () => {
     const [localSubject, setLocalSubject] = useState('');
     const [localBody, setLocalBody] = useState('');

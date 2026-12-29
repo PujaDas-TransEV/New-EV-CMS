@@ -6,13 +6,11 @@ import {
   Settings,
   Plus,
   ChevronDown,
-  ChevronUp,
   User,
   Building,
   LogOut,
   Users as UsersIcon,
   UserCog as UserCogIcon,
-  CheckCircle,
   AlertCircle,
   X,
   Loader2,
@@ -28,11 +26,7 @@ import {
   Battery,
   Bell,
   ArrowUpDown,
-  CircleCheck,
-  CircleX,
-  CircleAlert,
   Activity,
-  Hash,
   Calendar as CalendarIcon
 } from 'lucide-react';
 import Sidebar from '../../Sidebar/Sidebar';
