@@ -21,6 +21,7 @@ import {
   Plus as PlusIcon,
   Zap,
   Layers,
+  Truck,
   Gauge,
   Wrench,
   Award,
@@ -256,6 +257,37 @@ const HelpSupport = () => {
           answer: 'Use the maintenance calendar view to track all scheduled tasks. You can filter by date, status, or charger.'
         }
       ]
+    },
+    chargerOnWheels: {
+      title: 'Charger on Wheels (CoW)',
+      icon: <Truck className="w-6 h-6 text-white" />,
+      iconBg: 'bg-gradient-to-br from-emerald-500 to-teal-600',
+      faqs: [
+        {
+          question: 'What is a CoW Unit and how do I set one up?',
+          answer: 'A CoW Unit pairs an active Service Vehicle with an eligible CoW Charger (usage scope COW_ONLY or ANY), assigned to an active Service Zone and an active CoW Driver. Create a Zone, register a Vehicle, add a CoW Charger, pair them in CoW Units, and assign a Driver.'
+        },
+        {
+          question: 'What is the difference between FIXED and ROAMING operating modes?',
+          answer: 'In FIXED mode, the van parks at an office-configured Fixed Spot inside its Service Zone and customers charge directly at that spot. In ROAMING mode, the van travels to customer locations within its Service Zone for on-demand mobile charging bookings.'
+        },
+        {
+          question: 'How do Service Zones and CoW Pricing work?',
+          answer: 'Each Service Zone has a center coordinate, radius (km), state, and matching active GST profile. Inside CoW Pricing, you configure separate FIXED and ROAMING price sheets (energy/time rate, visit fee, transport fee, and distance slabs) as well as CPO-wide or Zone-level roaming policies.'
+        },
+        {
+          question: 'What do the Van Board states like NOT_READY, OFFER_WAITING, and PACKING_UP mean?',
+          answer: 'READY means the van can accept work. NOT_READY shows the exact blocker and fix (for example, closed zone, stale GPS/battery, low spare energy, or offline charger). OFFER_WAITING means a Driver has a live booking offer with a countdown. PACKING_UP means the booking closed and the van is waiting for the Driver to tap "cable stowed" (freed automatically after 15 minutes).'
+        },
+        {
+          question: 'How do "Van chargers can go offline" and offline charger alerts work?',
+          answer: 'In System Management → Offline Van Chargers (or CoW Pricing → Roaming Settings), when the switch is OFF, a van whose charger is offline for 5 minutes is hidden from customers. When ON, the van stays bookable while the Driver confirms in the Driver app that the charger works. If a booked van loses connection or the Driver reports it does not work, a live cow.booking_charger_offline alert appears with IST time and a direct link to reassign or cancel the booking.'
+        },
+        {
+          question: 'How do I check Driver shifts, document expiry warnings, and Roaming Offers?',
+          answer: 'Use the Driver Board to monitor live shift status and EXPIRING_SOON / EXPIRED document warnings. Open any Driver or click "View offered" in Bookings → Driver Offer Counts to view accepted, declined (with reason), missed, and withdrawn offers.'
+        }
+      ]
     }
   };
 
@@ -305,6 +337,15 @@ const HelpSupport = () => {
       description: 'User who will be able to manage chargers in a particular city',
       borderColor: 'border-red-200',
       hoverBg: 'hover:bg-red-50'
+    },
+    {
+      id: 'chargerOnWheels',
+      title: 'Charger on Wheels (CoW)',
+      icon: <Truck className="w-8 h-8" />,
+      iconBg: 'bg-gradient-to-br from-emerald-500 to-teal-600',
+      description: 'Mobile charging vans, zones, drivers, roaming bookings, and offline alerts',
+      borderColor: 'border-emerald-200',
+      hoverBg: 'hover:bg-emerald-50'
     }
   ];
 

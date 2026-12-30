@@ -8,6 +8,7 @@ import {
   Link2,
   LogOut,
   MapPinned,
+  Plus,
   Settings,
   Ticket,
   Truck,
@@ -113,7 +114,9 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
   const navigate = useNavigate();
   const { authenticatedRequest, user, logout } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
   const settingsRef = useRef(null);
+  const addMenuRef = useRef(null);
   const [offlineAlert, setOfflineAlert] = useState(null);
   const dismissedAlertIdsRef = useRef(new Set());
 
@@ -121,6 +124,9 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
     const handleOutside = (event) => {
       if (settingsRef.current && !settingsRef.current.contains(event.target)) {
         setSettingsOpen(false);
+      }
+      if (addMenuRef.current && !addMenuRef.current.contains(event.target)) {
+        setAddMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -156,29 +162,33 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
   }, [authenticatedRequest, revenue]);
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-gradient-to-b from-slate-50 via-slate-50 to-emerald-50/25">
       <Sidebar />
       <main className="min-w-0 flex-1">
-        <header className="border-b border-slate-200 bg-white px-5 py-5 sm:px-8">
+        <div className="h-1 w-full bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-500" />
+        <header className="border-b border-emerald-100 bg-gradient-to-r from-white via-emerald-50/40 to-teal-50/40 px-5 py-6 sm:px-8">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">
                 {revenue ? 'Revenue management' : 'CoW operations'}
               </p>
-              <h1 className="mt-1 text-2xl font-bold text-slate-900">{title}</h1>
-              <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
+              <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">{title}</h1>
+              <p className="mt-1.5 text-sm sm:text-[15px] leading-relaxed text-slate-600">{subtitle}</p>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2.5">
               {action}
               <div className="relative" ref={settingsRef}>
                 <button
                   type="button"
-                  onClick={() => setSettingsOpen((prev) => !prev)}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                  onClick={() => {
+                    setSettingsOpen((prev) => !prev);
+                    setAddMenuOpen(false);
+                  }}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-800"
                   aria-label="Settings menu"
                   title="Settings"
                 >
-                  <Settings size={18} />
+                  <Settings size={21} />
                 </button>
                 {settingsOpen && (
                   <div className="absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-white shadow-2xl">
@@ -190,32 +200,88 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
                       <button
                         type="button"
                         onClick={() => { setSettingsOpen(false); navigate('/profile', { state: { fromCow: true } }); }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-slate-200 hover:bg-slate-800"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-slate-200 hover:bg-slate-800"
                       >
-                        <User size={15} className="text-emerald-400" /> Profile
+                        <User size={16} className="text-emerald-400" /> Profile
                       </button>
                       <button
                         type="button"
                         onClick={() => { setSettingsOpen(false); navigate('/organization', { state: { fromCow: true } }); }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-slate-200 hover:bg-slate-800"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-slate-200 hover:bg-slate-800"
                       >
-                        <Building size={15} className="text-emerald-400" /> Organization
+                        <Building size={16} className="text-emerald-400" /> Organization
                       </button>
                       <button
                         type="button"
                         onClick={() => { setSettingsOpen(false); navigate('/support-ticket', { state: { fromCow: true } }); }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-slate-200 hover:bg-slate-800"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-slate-200 hover:bg-slate-800"
                       >
-                        <Ticket size={15} className="text-emerald-400" /> Support Tickets
+                        <Ticket size={16} className="text-emerald-400" /> Support Tickets
                       </button>
                       <button
                         type="button"
                         onClick={async () => { setSettingsOpen(false); await logout(); }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-rose-400 hover:bg-slate-800"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-rose-400 hover:bg-slate-800"
                       >
-                        <LogOut size={15} /> Sign Out
+                        <LogOut size={16} /> Sign Out
                       </button>
                     </div>
+                  </div>
+                )}
+              </div>
+              <div className="relative" ref={addMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddMenuOpen((prev) => !prev);
+                    setSettingsOpen(false);
+                  }}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/25 transition hover:from-emerald-700 hover:to-teal-700"
+                  aria-label="Quick add CoW resource"
+                  title="Quick Add"
+                >
+                  <Plus size={20} />
+                </button>
+                {addMenuOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 text-sm shadow-2xl">
+                    <p className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                      CoW Quick Add
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => { setAddMenuOpen(false); navigate('/add-charger', { state: { fromCow: true } }); }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+                    >
+                      <Zap size={16} className="text-emerald-600" /> Add CoW Charger
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAddMenuOpen(false); navigate('/charger-on-wheels/zones'); }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+                    >
+                      <MapPinned size={16} className="text-emerald-600" /> Service Zones
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAddMenuOpen(false); navigate('/charger-on-wheels/vehicles'); }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+                    >
+                      <Truck size={16} className="text-emerald-600" /> Service Vehicles
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAddMenuOpen(false); navigate('/charger-on-wheels/units'); }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+                    >
+                      <BatteryCharging size={16} className="text-emerald-600" /> CoW Units
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAddMenuOpen(false); navigate('/charger-on-wheels'); }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+                    >
+                      <UsersRound size={16} className="text-emerald-600" /> CoW Drivers
+                    </button>
                   </div>
                 )}
               </div>
@@ -224,7 +290,7 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
         </header>
         {tabs.length > 0 && (
           <nav
-            className="border-b border-slate-200 bg-white px-5 sm:px-8"
+            className="border-b border-slate-200 bg-white/90 backdrop-blur px-5 sm:px-8"
             aria-label={revenue ? 'Charger on Wheels revenue tabs' : `${title} tabs`}
           >
             <div className="mx-auto flex max-w-[1500px] gap-1 overflow-x-auto">
@@ -233,13 +299,13 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
                   key={key}
                   to={path}
                   end
-                  className={({ isActive }) => `inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition ${
+                  className={({ isActive }) => `inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3.5 text-sm sm:text-[15px] font-semibold transition ${
                     isActive || activeKey === key
-                      ? 'border-emerald-600 bg-emerald-50/50 text-emerald-800'
-                      : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
+                      ? 'border-emerald-600 bg-emerald-50/80 text-emerald-800'
+                      : 'border-transparent text-slate-600 hover:border-emerald-200 hover:text-slate-900'
                   }`}
                 >
-                  <Icon size={16} />
+                  <Icon size={17} />
                   {label}
                 </NavLink>
               ))}
@@ -389,8 +455,8 @@ export const INDIAN_STATES = [
 ];
 
 export const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100';
+  'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[15px] text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100';
 export const primaryButtonClass =
-  'inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 px-4.5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:from-emerald-800 hover:to-teal-800 disabled:cursor-not-allowed disabled:opacity-60';
 export const secondaryButtonClass =
-  'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[15px] font-semibold text-slate-700 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50/40 disabled:cursor-not-allowed disabled:opacity-60';
