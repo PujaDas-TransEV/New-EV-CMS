@@ -578,7 +578,7 @@ const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew
 
 const API_CONFIG = {
   // Normal CMS org info
-  ORGANIZATION_API: `${API_BASE_URL}/api/v1/organization`,
+  ORGANIZATION_API: `${API_BASE_URL}/api/v1/cpo/organization`,
   // Effective CoW access projection for the current CPO session
   COW_ACCESS_API: `${API_BASE_URL}/api/v1/cpo/cow/access`,
 };
@@ -601,7 +601,8 @@ const CMS_MENU = [
   { name: "Chargers & Sessions", icon: FaChargingStation, path: "/charger-session" },
   { name: "Revenue Management", icon: FaWallet, path: "/revenue/overview" },
   { name: "Customers & Vehicles", icon: FaUsers, path: "/customers" },
-  { name: "Alerts", icon: FaBell, path: "/alerts" },
+  { name: "Superadmin Alerts", icon: FaExclamationTriangle, path: "/alerts" },
+  { name: "Notification Centre", icon: FaBell, path: "/notifications" },
   { name: "Reports & Analytics", icon: FaChartBar, path: "/reports" },
   { name: "System Management", icon: FaMobileAlt, path: "/app-management" },
   { name: "Support Tickets", icon: FaTicketAlt, path: "/support-ticket" },
@@ -620,7 +621,8 @@ const COW_BOTTOM_MENU = [
   { name: "Customers & Vehicles", icon: FaUsers, path: "/customers" },
   { name: "Reports & Analytics", icon: FaChartBar, path: "/reports" },
   { name: "System Management", icon: FaMobileAlt, path: "/app-management" },
-  { name: "Alerts", icon: FaBell, path: "/alerts" },
+  { name: "Superadmin Alerts", icon: FaExclamationTriangle, path: "/alerts" },
+  { name: "Notification Centre", icon: FaBell, path: "/notifications" },
   { name: "Help & Support", icon: FaHeadset, path: "/help-support" },
   { name: "Payment Gateway", icon: FaWallet, path: "/payment-integration", adminOnly: true },
   { name: "User Access Control", icon: FaUserShield, path: "/user-access", adminOnly: true },
@@ -696,6 +698,7 @@ const SHARED_COW_ROUTES = [
   '/reports',
   '/app-management',
   '/alerts',
+  '/notifications',
   '/help-support',
   '/payment-integration',
   '/user-access',

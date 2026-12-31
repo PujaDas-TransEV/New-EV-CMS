@@ -701,6 +701,24 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(
     async ({ allSessions = false } = {}) => {
       try {
+        if (typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window) {
+          const registration = await navigator.serviceWorker.getRegistration('/sw.js').catch(() => null);
+          const subscription = registration
+            ? await registration.pushManager.getSubscription().catch(() => null)
+            : null;
+          if (subscription?.endpoint) {
+            await authenticatedRequest(`${API_BASE_URL}/api/v1/cpo/browser-popups/unsubscribe`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ endpoint: subscription.endpoint }),
+            }).catch(() => null);
+            await subscription.unsubscribe().catch(() => null);
+          }
+        }
+      } catch {
+        /* Best-effort push unsubscribe; never block sign-out. */
+      }
+      try {
         await authenticatedRequest(
           allSessions ? ENDPOINTS.logoutAll : ENDPOINTS.logout,
           { method: 'POST' },

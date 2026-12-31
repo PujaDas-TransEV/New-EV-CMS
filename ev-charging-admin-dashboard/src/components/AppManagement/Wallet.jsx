@@ -804,11 +804,11 @@ const WalletSettings = () => {
                 <div className="p-6 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-white flex items-center justify-between">
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                      <WalletIcon size={20} className="text-blue-600" />
-                      Wallet Configuration
+                      <Coins size={20} className="text-blue-600" />
+                      Balance Thresholds
                     </h3>
                     <p className="text-sm text-gray-500 mt-1">
-                      Configure wallet balance settings for your CPO platform
+                      Manage minimum and buffer balance limits for charging sessions
                     </p>
                   </div>
                   {!isEditing ? (

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import Sidebar from '../Sidebar/Sidebar';
 import { useAuth } from '../Authentication/AuthContext';
+import OfficeBellWidget from '../Notifications/OfficeBellWidget';
 
 export const CPO_API =
   `${process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew.transev.site'}/api/v1/cpo`;
@@ -177,6 +178,7 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
             </div>
             <div className="flex shrink-0 items-center gap-2.5">
               {action}
+              <OfficeBellWidget />
               <div className="relative" ref={settingsRef}>
                 <button
                   type="button"
