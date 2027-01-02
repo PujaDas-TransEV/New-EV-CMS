@@ -238,11 +238,11 @@ export function CowPageFrame({ title, subtitle, activeKey, revenue = false, tabs
                     setAddMenuOpen((prev) => !prev);
                     setSettingsOpen(false);
                   }}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/25 transition hover:from-emerald-700 hover:to-teal-700"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25 transition hover:from-blue-700 hover:to-indigo-700"
                   aria-label="Quick add CoW resource"
                   title="Quick Add"
                 >
-                  <Plus size={20} />
+                  <Plus size={18} />
                 </button>
                 {addMenuOpen && (
                   <div className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 text-sm shadow-2xl">
