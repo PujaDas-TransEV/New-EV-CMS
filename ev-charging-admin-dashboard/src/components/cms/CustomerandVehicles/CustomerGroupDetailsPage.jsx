@@ -56,7 +56,6 @@ import Sidebar from '../../Sidebar/Sidebar';
 
 // API Configuration
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'https://dev-evcmsnew.transev.site';
-const CPO_APP_ID = process.env.REACT_APP_CPO_APP_ID || 'cpo_dummy_5f75674f57829da5f3cae19ef4238d56';
 
 const API_CONFIG = {
   USER_GROUPS_API: `${API_BASE_URL}/api/v1/cpo/user-groups`,
@@ -157,6 +156,7 @@ const CustomerGroupDetail = () => {
     }
     fetchUserInfo();
     fetchGroupDetails();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, navigate, userGroupId]);
 
   const fetchUserInfo = async () => {
@@ -853,7 +853,7 @@ const CustomerGroupDetail = () => {
                 {showSettingsMenu && <SettingsMenu />}
               </div>
               <div className="relative">
-                <button onClick={() => setShowAddMenu(!showAddMenu)} className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition shadow-lg shadow-blue-500/25">
+                <button onClick={() => setShowAddMenu(!showAddMenu)} className="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center hover:from-blue-700 hover:to-indigo-700 transition shadow-lg shadow-blue-500/25">
                   <Plus size={18} />
                 </button>
                 {showAddMenu && <AddMenu />}

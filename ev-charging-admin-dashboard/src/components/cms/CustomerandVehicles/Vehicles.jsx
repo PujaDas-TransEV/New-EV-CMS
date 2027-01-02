@@ -6,13 +6,11 @@ import {
   Settings,
   Plus,
   ChevronDown,
-  ChevronUp,
   User,
   Building,
   LogOut,
   Users as UsersIcon,
   UserCog as UserCogIcon,
-  CheckCircle,
   AlertCircle,
   X,
   Loader2,
@@ -28,11 +26,7 @@ import {
   Battery,
   Bell,
   ArrowUpDown,
-  CircleCheck,
-  CircleX,
-  CircleAlert,
   Activity,
-  Hash,
   Calendar as CalendarIcon
 } from 'lucide-react';
 import Sidebar from '../../Sidebar/Sidebar';
@@ -406,7 +400,7 @@ const Vehicles = () => {
               <div className="relative">
                 <button
                   onClick={() => setShowAddMenu(!showAddMenu)}
-                  className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition shadow-lg shadow-blue-500/25"
+                  className="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center hover:from-blue-700 hover:to-indigo-700 transition shadow-lg shadow-blue-500/25"
                 >
                   <Plus size={18} />
                 </button>

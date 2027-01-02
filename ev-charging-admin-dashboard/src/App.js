@@ -71,6 +71,7 @@ import CowRoamingBookings from './components/ChargerOnWheels/Roaming/CowRoamingB
 import CowVanBoard from './components/ChargerOnWheels/FleetSetup/CowVanBoard';
 import CowDriverBoard from './components/ChargerOnWheels/DriversPolicies/CowDriverBoard';
 import CpoActivityLog from './components/ActivityLog/CpoActivityLog';
+import NotificationCentre from './components/Notifications/NotificationCentre';
 import './index.css';
 
 function App() {
@@ -108,6 +109,7 @@ function App() {
           <Route path="/charger-on-wheels/duty-policy" element={<ProtectedRoute><CowDutyPolicyPage /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/driver-board" element={<ProtectedRoute><CowDriverBoard /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/van-board" element={<ProtectedRoute><CowVanBoard /></ProtectedRoute>} />
+          <Route path="/notifications" element={<ProtectedRoute><NotificationCentre /></ProtectedRoute>} />
           <Route path="/charger-on-wheels/roaming-bookings" element={<ProtectedRoute><CowRoamingBookings /></ProtectedRoute>} />
           <Route path="/activity-log" element={<ProtectedRoute><CpoActivityLog /></ProtectedRoute>} />
           <Route path="/add-charger" element={<ProtectedRoute><AddChargerForm /></ProtectedRoute>} />

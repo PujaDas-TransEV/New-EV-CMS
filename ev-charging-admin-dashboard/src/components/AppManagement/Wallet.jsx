@@ -799,71 +799,16 @@ const WalletSettings = () => {
             </div>
           ) : (
             <>
-              {/* Wallet Balance Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                {/* Minimum Balance Card */}
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-md transition group">
-                  <div className="p-6">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <p className="text-sm font-medium text-gray-500">Minimum Balance</p>
-                        <p className="text-3xl font-bold text-gray-900 mt-1">
-                          {formatCurrency(walletSettings.wallet_min_balance)}
-                        </p>
-                        <p className="text-xs text-gray-400 mt-1">
-                          Minimum wallet balance required for charging
-                        </p>
-                      </div>
-                      <div className="w-12 h-12 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl flex items-center justify-center group-hover:scale-110 transition">
-                        <PiggyBank className="w-6 h-6 text-blue-600" />
-                      </div>
-                    </div>
-                    <div className="mt-4 pt-4 border-t border-gray-100">
-                      <div className="flex items-center gap-2 text-xs text-gray-500">
-                        <Info size={14} className="text-blue-500" />
-                        <span>Users must maintain this minimum balance</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Buffer Balance Card */}
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-md transition group">
-                  <div className="p-6">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <p className="text-sm font-medium text-gray-500">Buffer Balance</p>
-                        <p className="text-3xl font-bold text-gray-900 mt-1">
-                          {formatCurrency(walletSettings.wallet_buffer_min_balance)}
-                        </p>
-                        <p className="text-xs text-gray-400 mt-1">
-                          Buffer amount to handle pending transactions
-                        </p>
-                      </div>
-                      <div className="w-12 h-12 bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl flex items-center justify-center group-hover:scale-110 transition">
-                        <Coins className="w-6 h-6 text-purple-600" />
-                      </div>
-                    </div>
-                    <div className="mt-4 pt-4 border-t border-gray-100">
-                      <div className="flex items-center gap-2 text-xs text-gray-500">
-                        <Info size={14} className="text-purple-500" />
-                        <span>Buffer for successful transaction completion</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
               {/* Settings Card */}
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="p-6 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-white flex items-center justify-between">
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                      <WalletIcon size={20} className="text-blue-600" />
-                      Wallet Configuration
+                      <Coins size={20} className="text-blue-600" />
+                      Balance Thresholds
                     </h3>
                     <p className="text-sm text-gray-500 mt-1">
-                      Configure wallet balance settings for your CPO platform
+                      Manage minimum and buffer balance limits for charging sessions
                     </p>
                   </div>
                   {!isEditing ? (
@@ -1017,7 +962,7 @@ const WalletSettings = () => {
                     // View Mode
                     <div className="space-y-6">
                       {/* Current Settings Display */}
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-200">
                           <div className="flex items-center gap-3 mb-2">
                             <PiggyBank size={20} className="text-blue-600" />
@@ -1042,83 +987,40 @@ const WalletSettings = () => {
                             Buffer for pending transactions
                           </p>
                         </div>
-                        <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl p-6 border border-amber-200">
-                          <div className="flex items-center gap-3 mb-2">
-                            <Clock size={20} className="text-amber-600" />
-                            <p className="text-sm font-medium text-gray-700">Stuck-session timeout</p>
-                          </div>
-                          <p className="text-2xl font-bold text-amber-600">
-                            {walletSettings.stuck_session_timeout_minutes
-                              ? `${walletSettings.stuck_session_timeout_minutes} minutes`
-                              : 'Backend default'}
-                          </p>
-                          <p className="text-xs text-gray-500 mt-1">
-                            Optional limit for sessions that remain stuck
-                          </p>
-                        </div>
                       </div>
 
-                      {/* Information */}
-                      <div className="bg-gradient-to-r from-gray-50 to-gray-100 rounded-2xl p-4 border border-gray-200">
-                        <div className="flex items-start gap-3">
-                          <Info size={18} className="text-gray-500 mt-0.5 flex-shrink-0" />
-                          <div>
-                            <p className="text-sm font-medium text-gray-700">Current Configuration</p>
-                            <p className="text-sm text-gray-500 mt-1">
-                              These wallet settings determine the balance requirements for all users on your CPO platform.
+                      {/* Wallet Lifecycle & Protection Rules */}
+                      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-blue-50/40 p-5 shadow-sm">
+                        <div className="border-b border-slate-100 pb-3.5">
+                          <h4 className="text-sm font-bold text-slate-900">How Wallet &amp; Session Guardrails Work</h4>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            Applied automatically across charging sessions and customer wallets on your CPO platform.
+                          </p>
+                        </div>
+
+                        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+                          <div className="rounded-xl border border-blue-100 bg-white p-3.5">
+                            <p className="text-xs font-bold uppercase tracking-wide text-blue-700">1. Start Check</p>
+                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                              Customers need at least the <strong>Minimum Balance</strong> in their wallet before starting a charge.
                             </p>
-                            <ul className="text-sm text-gray-500 mt-2 list-disc list-inside space-y-1">
-                              <li><strong>Minimum Balance:</strong> {formatCurrency(walletSettings.wallet_min_balance)}</li>
-                              <li><strong>Buffer Balance:</strong> {formatCurrency(walletSettings.wallet_buffer_min_balance)}</li>
-                              <li><strong>Stuck-session timeout:</strong> {walletSettings.stuck_session_timeout_minutes
-                                ? `${walletSettings.stuck_session_timeout_minutes} minutes`
-                                : 'Backend default'}</li>
-                            </ul>
-                            <p className="text-xs text-gray-400 mt-2">
-                              Click "Edit Settings" to update these values
+                          </div>
+                          <div className="rounded-xl border border-purple-100 bg-white p-3.5">
+                            <p className="text-xs font-bold uppercase tracking-wide text-purple-700">2. Settlement Buffer</p>
+                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                              The <strong>Buffer Balance</strong> protects final settlement against meter updates and pending charges.
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-amber-100 bg-white p-3.5">
+                            <p className="text-xs font-bold uppercase tracking-wide text-amber-700">3. Stuck Timeout</p>
+                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                              Offline or unresponsive sessions auto-close after the configured <strong>Stuck-session timeout</strong>.
                             </p>
                           </div>
                         </div>
                       </div>
                     </div>
                   )}
-                </div>
-              </div>
-
-              {/* Features Section */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-                <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition group">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl flex items-center justify-center group-hover:scale-110 transition">
-                      <PiggyBank className="w-5 h-5 text-blue-600" />
-                    </div>
-                    <h4 className="font-semibold text-gray-900">Minimum Balance</h4>
-                  </div>
-                  <p className="text-sm text-gray-500 leading-relaxed">
-                    Set the minimum wallet balance required for users to start charging
-                  </p>
-                </div>
-                <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition group">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl flex items-center justify-center group-hover:scale-110 transition">
-                      <Coins className="w-5 h-5 text-purple-600" />
-                    </div>
-                    <h4 className="font-semibold text-gray-900">Buffer Balance</h4>
-                  </div>
-                  <p className="text-sm text-gray-500 leading-relaxed">
-                    Configure buffer amount for pending transaction completion
-                  </p>
-                </div>
-                <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition group">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-emerald-50 to-green-50 rounded-xl flex items-center justify-center group-hover:scale-110 transition">
-                      <CheckCircle className="w-5 h-5 text-emerald-600" />
-                    </div>
-                    <h4 className="font-semibold text-gray-900">Easy Management</h4>
-                  </div>
-                  <p className="text-sm text-gray-500 leading-relaxed">
-                    Simple and intuitive wallet balance management for CPO administrators
-                  </p>
                 </div>
               </div>
             </>

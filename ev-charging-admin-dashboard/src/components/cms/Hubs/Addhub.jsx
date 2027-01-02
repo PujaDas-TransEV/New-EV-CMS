@@ -9,52 +9,24 @@ import {
   Plus,
   ChevronDown,
   Building,
-  Mail,
-  Calendar,
-  Clock,
-  Shield,
   CheckCircle,
   AlertCircle,
-  X,
   Layers,
   MapPin,
-  Globe,
   Hash,
   FileText,
   ExternalLink,
-  Search,
-  Phone,
   Loader2,
-  Home,
   Menu,
-  Link as LinkIcon,
   ArrowLeft,
-  Edit,
-  Trash2,
-  Power,
   Wifi,
   Zap,
-  MoreVertical,
-  Eye,
-  ChevronLeft,
-  ChevronRight,
   ArrowRight,
   Check,
   Circle,
-  Info,
-  Map,
-  Navigation,
-  Target,
-  List,
-  Grid,
-  Radio,
-  RadioButton,
   Search as SearchIcon,
   Gauge,
-  Database,
   RefreshCw,
-  Globe2,
-  Crosshair,
   Compass,
   AlertTriangle,
   Plug,
@@ -542,7 +514,7 @@ const AddHub = () => {
   const [userData, setUserData] = useState(null);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [showAddMenu, setShowAddMenu] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const [, setLoggingOut] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   
@@ -592,6 +564,7 @@ const AddHub = () => {
     }
     fetchUserInfo();
     fetchChargers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, navigate]);
 
   const fetchUserInfo = async () => {
@@ -1028,7 +1001,7 @@ const AddHub = () => {
               <div className="relative">
                 <button
                   onClick={() => setShowAddMenu(!showAddMenu)}
-                  className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition shadow-sm"
+                  className="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center hover:from-blue-700 hover:to-indigo-700 transition shadow-lg shadow-blue-500/25"
                 >
                   <Plus size={18} />
                 </button>

@@ -59,6 +59,10 @@ const steps = [
   "Usage & Owner",
 ];
 
+const SERIAL_NUMBER_REGEX = /^[\x21-\x2E\x30-\x7E]+$/;
+const SERIAL_NUMBER_ERROR_MSG =
+  "Serial number can only have English letters, numbers and symbols, without spaces or the / sign. A charger with any other serial number can't connect.";
+
 // Memoized Input component
 const Input = memo(({ label, name, value, onChange, type = "text", placeholder = "", readOnly = false, required = false, icon: Icon }) => (
   <div>
@@ -352,6 +356,14 @@ const AddChargerForm = () => {
     setMessageType("");
 
     try {
+      const trimmedSerial = (formData.serial_number || "").trim();
+      if (!trimmedSerial || !SERIAL_NUMBER_REGEX.test(trimmedSerial)) {
+        setMessage(SERIAL_NUMBER_ERROR_MSG);
+        setMessageType("error");
+        setIsLoading(false);
+        return;
+      }
+
       const selectedUsageScope = usageScopeOptions.find(
         (option) => option.value === formData.usage_scope,
       )?.value;
@@ -382,7 +394,7 @@ const AddChargerForm = () => {
       const payload = {
         vendor: formData.vendor || "",
         model: formData.model || "",
-        serial_number: formData.serial_number,
+        serial_number: trimmedSerial,
         max_power_kw: parseFloat(formData.max_power_kw) || 0,
         charger_name: formData.charger_name || "",
         charger_host_name: formData.charger_host_name || "",
@@ -999,7 +1011,7 @@ const AddChargerForm = () => {
               <div className="relative">
                 <button
                   onClick={() => setShowAddMenu(!showAddMenu)}
-                  className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition shadow-lg shadow-green-500/25"
+                  className="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center hover:from-blue-700 hover:to-indigo-700 transition shadow-lg shadow-blue-500/25"
                 >
                   <Plus size={18} />
                 </button>
@@ -1078,15 +1090,28 @@ const AddChargerForm = () => {
             {currentStep === 1 && (
               <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <Input 
-                    label="Serial Number" 
-                    name="serial_number" 
-                    value={formData.serial_number}
-                    onChange={handleChange}
-                    placeholder="e.g., SN-2024-001"
-                    required
-                    icon={Battery}
-                  />
+                  <div>
+                    <Input 
+                      label="Serial Number" 
+                      name="serial_number" 
+                      value={formData.serial_number}
+                      onChange={handleChange}
+                      placeholder="e.g., SN-2024-001"
+                      required
+                      icon={Battery}
+                    />
+                    {formData.serial_number && !SERIAL_NUMBER_REGEX.test(formData.serial_number) ? (
+                      <p className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-red-600">
+                        <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
+                        <span>{SERIAL_NUMBER_ERROR_MSG}</span>
+                      </p>
+                    ) : (
+                      <p className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        <AlertCircle size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />
+                        <span>{SERIAL_NUMBER_ERROR_MSG}</span>
+                      </p>
+                    )}
+                  </div>
                   <Input 
                     label="Max Power (kW)" 
                     name="max_power_kw" 

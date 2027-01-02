@@ -8,91 +8,32 @@ import {
   Plus,
   ChevronDown,
   Building,
-  Mail,
-  Calendar,
   Clock,
-  Shield,
   CheckCircle,
   AlertCircle,
   X,
   Layers,
   MapPin,
-  Globe,
-  Hash,
-  FileText,
-  ExternalLink,
-  Search,
-  Phone,
   Loader2,
-  Home,
   Menu,
-  Link as LinkIcon,
   ArrowLeft,
   Edit,
   Trash2,
-  Power,
   Wifi,
   Zap,
-  MoreVertical,
   Eye,
-  ChevronLeft,
-  ChevronRight,
   ArrowRight,
   Check,
-  Circle,
-  Info,
-  Map,
-  Navigation,
-  Target,
-  List,
-  Grid,
-  Radio,
-  RadioButton,
   Search as SearchIcon,
-  Gauge,
-  Database,
   RefreshCw,
   Globe2,
-  Crosshair,
-  Compass,
   AlertTriangle,
-  CreditCard,
-  Banknote,
-  Landmark,
-  File,
-  Users,
-  Server,
-  Activity,
-  BarChart,
-  PieChart,
-  TrendingUp,
-  TrendingDown,
-  Percent,
-  Award,
-  Star,
-  UserCheck,
-  UserX,
-  Clock as ClockIcon,
-  Calendar as CalendarIcon,
-  Filter,
-  Download,
-  Printer,
-  Share2,
   Copy,
-  Link,
-  Table,
-  Columns,
-  ChevronUp,
-  ChevronDown as ChevronDownIcon,
+  Download,
   QrCode,
   Plug,
   Wrench,
   Settings as SettingsIcon,
-  Battery,
-  Cpu,
-  Gauge as GaugeIcon,
-  RadioTower,
-  EyeOff,
   ToggleLeft,
   ToggleRight,
   ReceiptText,
@@ -188,7 +129,7 @@ const HubDetails = () => {
   const [showAssignChargersModal, setShowAssignChargersModal] = useState(false);
 
   // Edit form states
-  const [editFormData, setEditFormData] = useState({
+  const [, setEditFormData] = useState({
     name: '',
     address: '',
     latitude: '',
@@ -566,6 +507,7 @@ const HubDetails = () => {
     } finally {
       setIsDeleting(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hubId, navigate, authenticatedRequest]);
 
   // Update hub
@@ -1715,7 +1657,7 @@ const HubDetails = () => {
               <div className="relative">
                 <button
                   onClick={() => setShowAddMenu(!showAddMenu)}
-                  className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition shadow-lg shadow-green-500/25"
+                  className="w-9 h-9 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-center hover:from-blue-700 hover:to-indigo-700 transition shadow-lg shadow-blue-500/25"
                 >
                   <Plus size={18} />
                 </button>
